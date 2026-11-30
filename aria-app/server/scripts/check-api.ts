@@ -61,6 +61,11 @@ try {
     ai?.mastraRuntime === 'remote' || ai?.mastraRuntime === 'embedded' || ai?.mastraRuntime === 'fallback',
     `runtime=${String(ai?.mastraRuntime ?? 'unknown')}`,
   )
+  addResult(
+    'Mastra storage health',
+    ai?.mastraRuntime !== 'embedded' || ai?.mastraStorage === health.database,
+    `runtime=${String(ai?.mastraRuntime ?? 'unknown')}, storage=${String(ai?.mastraStorage ?? 'unknown')}`,
+  )
 
   const implementationStatus = await request<{ readyForDemo: boolean; completed: string[]; pendingForFinal: string[] }>('/interim-status')
   addResult(

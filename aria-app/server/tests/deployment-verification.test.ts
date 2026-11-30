@@ -19,7 +19,7 @@ test('deployment verification accepts a protected PostgreSQL API', async () => {
     token: 'smoke-token',
     fetchImpl: createFetch({
       '/api/ready': { status: 200, body: { ready: true, database: 'postgres', graphStore: 'sqlite' }, requestId: 'ready-1' },
-      '/api/health': { status: 200, body: { status: 'operational', database: 'postgres', authRequired: true, agentProvider: 'mastra-remote' }, requestId: 'health-1' },
+      '/api/health': { status: 200, body: { status: 'operational', database: 'postgres', authRequired: true, agentProvider: 'mastra-remote', mastraRuntime: 'remote', mastraStorage: 'not-in-use' }, requestId: 'health-1' },
       '/api/interim-status': { status: 200, body: { readyForDemo: true }, requestId: 'status-1' },
     }),
   })
@@ -37,6 +37,18 @@ test('deployment verification rejects a SQLite or unauthenticated deployment', a
   assert.equal(checks.find((check) => check.name === 'Smoke token provided')?.passed, false)
   assert.equal(checks.find((check) => check.name === 'Readiness endpoint')?.passed, false)
   assert.equal(checks.find((check) => check.name === 'Health endpoint')?.passed, false)
+})
+
+test('deployment verification rejects embedded Mastra with the wrong storage engine', async () => {
+  const checks = await verifyDeployment('https://api.example.com/api', {
+    token: 'smoke-token',
+    fetchImpl: createFetch({
+      '/api/ready': { status: 200, body: { ready: true, database: 'postgres', graphStore: 'sqlite' }, requestId: 'ready-1' },
+      '/api/health': { status: 200, body: { status: 'operational', database: 'postgres', authRequired: true, agentProvider: 'mastra-embedded', mastraRuntime: 'embedded', mastraStorage: 'sqlite' }, requestId: 'health-1' },
+      '/api/interim-status': { status: 200, body: { readyForDemo: true }, requestId: 'status-1' },
+    }),
+  })
+  assert.equal(checks.find((check) => check.name === 'Mastra storage health')?.passed, false)
 })
 
 test('deployment verification rejects malformed API URLs before making requests', async () => {

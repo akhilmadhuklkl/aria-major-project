@@ -56,6 +56,14 @@ export async function verifyDeployment(apiBaseUrl: string, options: DeploymentVe
       && typeof health.body.agentProvider === 'string',
     `status=${health.status}, database=${String(health.body.database)}, authRequired=${String(health.body.authRequired)}, provider=${String(health.body.agentProvider)}`,
   )
+  const mastraRuntime = String(health.body.mastraRuntime ?? 'unknown')
+  const mastraStorage = String(health.body.mastraStorage ?? 'unknown')
+  addCheck(
+    checks,
+    'Mastra storage health',
+    mastraRuntime !== 'embedded' || mastraStorage === expectedDatabase,
+    `runtime=${mastraRuntime}, storage=${mastraStorage}`,
+  )
   addCheck(
     checks,
     'Implementation status',
