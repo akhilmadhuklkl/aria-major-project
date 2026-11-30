@@ -118,6 +118,16 @@ jobs:
         run: npm run migrate:postgres
       - name: Verify PostgreSQL schema and indexes
         run: npm run verify:postgres
+      - name: Initialize Mastra PostgreSQL storage
+        env:
+          DATABASE_ENGINE: postgres
+          MASTRA_STORAGE_AUTO_INIT: true
+        run: npm run migrate:mastra
+      - name: Verify Mastra PostgreSQL storage
+        env:
+          DATABASE_ENGINE: postgres
+          MASTRA_STORAGE_AUTO_INIT: false
+        run: npm run verify:mastra
       - name: Create and validate PostgreSQL backup archive
         env:
           POSTGRES_BACKUP_PATH: backups/aria-ci.dump

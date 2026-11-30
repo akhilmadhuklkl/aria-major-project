@@ -26,6 +26,7 @@
     "preview": "vite preview",
     "migrate:postgres": "node --disable-warning=ExperimentalWarning --import tsx server/scripts/migrate-postgres.ts",
     "migrate:mastra": "node --disable-warning=ExperimentalWarning --import tsx server/scripts/migrate-mastra.ts",
+    "verify:mastra": "node --disable-warning=ExperimentalWarning --import tsx server/scripts/verify-mastra.ts",
     "preflight:postgres": "node --disable-warning=ExperimentalWarning --import tsx server/scripts/preflight-postgres.ts",
     "verify:postgres": "node --disable-warning=ExperimentalWarning --import tsx server/scripts/verify-postgres.ts",
     "migrate:neo4j": "node --disable-warning=ExperimentalWarning --import tsx server/scripts/migrate-neo4j.ts",

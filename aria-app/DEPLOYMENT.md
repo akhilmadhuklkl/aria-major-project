@@ -29,9 +29,10 @@ Embedded Mastra uses a separate durable store so workflow runs and observability
 
 ```bash
 DATABASE_ENGINE=postgres DATABASE_URL=postgresql://aria:change-me-before-use@localhost:5432/aria npm run migrate:mastra
+DATABASE_ENGINE=postgres DATABASE_URL=postgresql://aria:change-me-before-use@localhost:5432/aria npm run verify:mastra
 ```
 
-Set `MASTRA_STORAGE_AUTO_INIT=false` only after the migration succeeds. Use `MASTRA_DATABASE_URL` or `MASTRA_DATABASE_SCHEMA` when Mastra should use a separate PostgreSQL database or schema.
+Set `MASTRA_STORAGE_AUTO_INIT=false` only after the migration succeeds. `verify:mastra` performs a read-only domain and workflow-run query. Use `MASTRA_DATABASE_URL` or `MASTRA_DATABASE_SCHEMA` when Mastra should use a separate PostgreSQL database or schema.
 
 ## PostgreSQL migration preparation
 
