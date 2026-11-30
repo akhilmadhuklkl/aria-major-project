@@ -114,7 +114,7 @@ Run the non-mutating hosted deployment preflight before migrating or exposing th
 npm run preflight:production
 ```
 
-The preflight requires PostgreSQL runtime selection, a credentialed `DATABASE_URL`, TLS, protected API routes, explicit CORS origins, an AI provider or remote Mastra endpoint, a complete Neo4j configuration when selected, and a valid port. It never prints secrets and never changes application data.
+The preflight requires PostgreSQL runtime selection, a credentialed `DATABASE_URL`, TLS, protected API routes, explicit CORS origins, an AI provider or remote Mastra endpoint, valid embedded Mastra storage when the embedded server is enabled, a complete Neo4j configuration when selected, and a valid port. It never prints secrets and never changes application data.
 
 For a managed rollout, use this order:
 

@@ -34,3 +34,29 @@ test('production configuration requires complete Neo4j settings when selected', 
   const checks = inspectProductionConfig({ ...validEnvironment, GRAPH_STORE: 'neo4j', NEO4J_URI: 'neo4j+s://graph.example.com', NEO4J_USER: 'neo4j' })
   assert.equal(checks.find((check) => check.name === 'Knowledge graph configuration')?.passed, false)
 })
+
+test('production configuration validates embedded Mastra storage', () => {
+  const checks = inspectProductionConfig({ ...validEnvironment, ENABLE_MASTRA_SERVER: 'true' })
+  assert.equal(checks.find((check) => check.name === 'Mastra storage configuration')?.passed, true)
+
+  const missingUrl = inspectProductionConfig({ ...validEnvironment, ENABLE_MASTRA_SERVER: 'true', DATABASE_URL: '' })
+  assert.equal(missingUrl.find((check) => check.name === 'Mastra storage configuration')?.passed, false)
+})
+
+test('production configuration accepts a separate Mastra database and rejects unsafe options', () => {
+  const separateDatabase = inspectProductionConfig({
+    ...validEnvironment,
+    ENABLE_MASTRA_SERVER: 'true',
+    MASTRA_DATABASE_URL: 'postgresql://mastra:secret@mastra.example.com:5432/mastra',
+    MASTRA_DATABASE_SCHEMA: 'aria_mastra',
+  })
+  assert.equal(separateDatabase.find((check) => check.name === 'Mastra storage configuration')?.passed, true)
+
+  const unsafe = inspectProductionConfig({
+    ...validEnvironment,
+    ENABLE_MASTRA_SERVER: 'true',
+    MASTRA_DATABASE_SCHEMA: 'aria-mastra',
+    MASTRA_STORAGE_AUTO_INIT: 'sometimes',
+  })
+  assert.equal(unsafe.find((check) => check.name === 'Mastra storage configuration')?.passed, false)
+})

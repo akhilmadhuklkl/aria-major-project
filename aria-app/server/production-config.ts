@@ -10,6 +10,7 @@ export function inspectProductionConfig(env: NodeJS.ProcessEnv = process.env): P
   const databaseUrl = parseDatabaseUrl(env.DATABASE_URL)
   const allowedOrigins = (env.CORS_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean)
   const mastraAgentUrl = parseHttpUrl(env.MASTRA_AGENT_URL)
+  const embeddedMastraEnabled = env.ENABLE_MASTRA_SERVER?.trim().toLowerCase() === 'true' && !mastraAgentUrl
   const mastraModel = env.MASTRA_MODEL?.trim() || 'google/gemini-2.5-flash'
   const hasProviderKey = mastraModel.startsWith('google/')
     ? Boolean(env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() || env.GOOGLE_API_KEY?.trim())
@@ -27,6 +28,24 @@ export function inspectProductionConfig(env: NodeJS.ProcessEnv = process.env): P
   addCheck(checks, 'Authentication required', env.AUTH_REQUIRED?.trim().toLowerCase() === 'true', env.AUTH_REQUIRED?.trim().toLowerCase() === 'true' ? 'Protected API routes enabled' : 'Set AUTH_REQUIRED=true before public exposure')
   addCheck(checks, 'Explicit CORS origins configured', allowedOrigins.length > 0 && allowedOrigins.every((origin) => isHttpUrl(origin)), allowedOrigins.length > 0 ? `${allowedOrigins.length} allowed origin(s)` : 'Set CORS_ORIGINS to one or more http(s) origins; wildcard CORS is not allowed')
   addCheck(checks, 'AI provider configured', Boolean(mastraAgentUrl || hasProviderKey), mastraAgentUrl ? `remote Mastra host=${mastraAgentUrl.hostname}` : hasProviderKey ? `provider key configured for ${mastraModel}` : 'Configure MASTRA_AGENT_URL or the API key required by MASTRA_MODEL')
+
+  const mastraSchema = env.MASTRA_DATABASE_SCHEMA?.trim() || 'mastra'
+  const mastraStorageUrl = env.MASTRA_DATABASE_URL?.trim() ? parseDatabaseUrl(env.MASTRA_DATABASE_URL) : databaseUrl
+  const autoInit = env.MASTRA_STORAGE_AUTO_INIT?.trim().toLowerCase()
+  const storageOptionsValid = !autoInit || autoInit === 'true' || autoInit === 'false'
+  const mastraStorageReady = !embeddedMastraEnabled
+    || (databaseEngine === 'postgres'
+      && Boolean(mastraStorageUrl)
+      && /^[A-Za-z_][A-Za-z0-9_]*$/.test(mastraSchema)
+      && storageOptionsValid)
+  const mastraStorageDetail = mastraAgentUrl
+    ? 'Remote Mastra agent configured; embedded storage is not used'
+    : embeddedMastraEnabled
+      ? mastraStorageReady
+        ? `Embedded Mastra uses PostgreSQL schema=${mastraSchema}`
+        : 'Embedded Mastra requires a valid PostgreSQL URL, schema name, and MASTRA_STORAGE_AUTO_INIT=true|false'
+      : 'Embedded Mastra disabled; storage is not used'
+  addCheck(checks, 'Mastra storage configuration', mastraStorageReady, mastraStorageDetail)
 
   const graphStore = env.GRAPH_STORE?.trim().toLowerCase() || 'sqlite'
   const graphConfigured = graphStore !== 'neo4j' || Boolean(env.NEO4J_URI?.trim() && env.NEO4J_USER?.trim() && env.NEO4J_PASSWORD?.trim())
