@@ -59,6 +59,11 @@ export function AppModal({ type, knowledgeItems, analytics, systemStatus, auditL
   const retrievalStatus = systemStatus
     ? `${systemStatus.retrieval.primary} ready`
     : 'Semantic ready'
+  const mastraStorageStatus = systemStatus?.ai.mastraStorage === 'postgres'
+    ? 'PostgreSQL-backed storage'
+    : systemStatus?.ai.mastraStorage === 'sqlite'
+      ? 'SQLite-backed storage'
+      : 'Storage not used'
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
       <section
@@ -142,7 +147,7 @@ export function AppModal({ type, knowledgeItems, analytics, systemStatus, auditL
                 label="AI generation"
                 value={systemStatus?.ai.mastraRuntime === 'remote' ? 'Mastra remote' : systemStatus?.ai.mastraRuntime === 'embedded' ? 'Mastra Server' : 'Local fallback'}
                 detail={systemStatus
-                  ? `${systemStatus.ai.agentProvider} with ${systemStatus.ai.llmProvider} using ${systemStatus.ai.model}; ${systemStatus.ai.mastraEndpointConfigured ? 'remote agent endpoint configured' : systemStatus.ai.mastraServerEnabled ? 'embedded Mastra Server enabled' : 'local knowledge fallback active'}.`
+                  ? `${systemStatus.ai.agentProvider} with ${systemStatus.ai.llmProvider} using ${systemStatus.ai.model}; ${systemStatus.ai.mastraEndpointConfigured ? 'remote agent endpoint configured' : systemStatus.ai.mastraServerEnabled ? 'embedded Mastra Server enabled' : 'local knowledge fallback active'}; ${mastraStorageStatus.toLowerCase()}.`
                   : 'Mastra Cloud server and Studio are deployed, with Gemini-backed agent responses and observability traces verified.'}
               />
               <StatusTile

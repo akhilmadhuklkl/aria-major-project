@@ -246,6 +246,7 @@ export interface SystemStatus {
     mastraReady: boolean
     mastraServerEnabled: boolean
     mastraRuntime: 'remote' | 'embedded' | 'fallback'
+    mastraStorage: 'sqlite' | 'postgres' | 'not-in-use'
     mastraEndpointConfigured: boolean
     model: string
     llmProvider: string
