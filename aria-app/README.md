@@ -179,6 +179,7 @@ Embedded Mastra server mode (also routes the main `/api/chat` flow through the r
 ENABLE_MASTRA_SERVER=true
 MASTRA_MODEL=google/gemini-2.5-flash
 GOOGLE_GENERATIVE_AI_API_KEY=
+MASTRA_STORAGE_AUTO_INIT=true
 ```
 
 Mastra-compatible endpoint:
@@ -194,6 +195,8 @@ MASTRA_AGENT_URL=http://localhost:8787/api/agents/aria-support-agent/generate
 ```
 
 If the embedded Mastra call or Gemini is unavailable, ARIA keeps the demo stable through the local knowledge fallback.
+
+When embedded Mastra is enabled, ARIA stores Mastra workflow and observability state durably. SQLite uses `data/mastra.db`; PostgreSQL uses the configured `DATABASE_URL` in the `mastra` schema by default. For a deployment that manages schema changes separately, run `npm run migrate:mastra` with the target environment and then set `MASTRA_STORAGE_AUTO_INIT=false` for the runtime.
 
 ## Production Build
 

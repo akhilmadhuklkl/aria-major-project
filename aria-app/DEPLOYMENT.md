@@ -23,6 +23,16 @@ Backups are written to the ignored `backups/` directory. To choose a specific ou
 The default container uses SQLite with the `/app/data` volume. Do not commit `.env` or provider keys.
 Set `DATABASE_ENGINE=sqlite` explicitly for the local runtime. PostgreSQL can be selected only with `DATABASE_ENGINE=postgres`, a migrated schema, and a valid `DATABASE_URL`; the application fails fast for unsupported runtime values instead of silently falling back to SQLite.
 
+### Mastra storage
+
+Embedded Mastra uses a separate durable store so workflow runs and observability data survive API restarts. SQLite uses `data/mastra.db`; PostgreSQL uses `DATABASE_URL` and the `mastra` schema by default. The runtime auto-initializes this store by default for local development. For a managed deployment, initialize it explicitly and then disable runtime schema changes:
+
+```bash
+DATABASE_ENGINE=postgres DATABASE_URL=postgresql://aria:change-me-before-use@localhost:5432/aria npm run migrate:mastra
+```
+
+Set `MASTRA_STORAGE_AUTO_INIT=false` only after the migration succeeds. Use `MASTRA_DATABASE_URL` or `MASTRA_DATABASE_SCHEMA` when Mastra should use a separate PostgreSQL database or schema.
+
 ## PostgreSQL migration preparation
 
 The PostgreSQL service is opt-in so the default demo remains SQLite-backed:

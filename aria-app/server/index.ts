@@ -27,6 +27,7 @@ import { createWebhookService, normalizeWebhookEvents, validateWebhookUrl, webho
 import { Neo4jGraphStore } from './neo4j-graph-store.js'
 import { getRuntimeMetrics, recordRequest } from './metrics.js'
 import { databaseEngine } from './database-runtime.js'
+import { getMastraStorageMode } from '../src/mastra/storage.js'
 import { db } from './database.js'
 import { checkDatabaseReadiness } from './readiness.js'
 import { createRuntimeRepositories } from './runtime-repositories.js'
@@ -79,6 +80,7 @@ const port = Number(process.env.PORT ?? 8787)
 const mastraModel = process.env.MASTRA_MODEL ?? 'google/gemini-2.5-flash'
 const hasRemoteMastraAgent = Boolean(process.env.MASTRA_AGENT_URL?.trim())
 const mastraServerEnabled = process.env.ENABLE_MASTRA_SERVER === 'true' && !hasRemoteMastraAgent
+const mastraStorageMode = getMastraStorageMode()
 const neo4jGraphStore = process.env.GRAPH_STORE === 'neo4j' ? new Neo4jGraphStore() : undefined
 const hybridRetriever = new HybridKnowledgeRetriever(
   (query, limit) => searchKnowledge(knowledgeRepository, query, limit),
@@ -129,6 +131,7 @@ async function getHealthSnapshot() {
     graphStore: neo4jGraphStore ? 'neo4j' : 'sqlite',
     mastraReady: true,
     mastraServerEnabled,
+    mastraStorage: mastraServerEnabled ? mastraStorageMode : 'not-in-use',
     mastraModel,
     llmProvider,
     llmProviderConfigured: getLlmProviderConfigured(),
@@ -183,11 +186,14 @@ app.use('/api', (request, response, next) => {
   authService.requireAuth(request, response, next)
 })
 
+let embeddedMastra: { shutdown(): Promise<void> } | undefined
+
 if (mastraServerEnabled) {
   const [{ MastraServer }, { mastra }] = await Promise.all([
     import('@mastra/express'),
     import('../src/mastra/index.js'),
   ])
+  embeddedMastra = mastra
   const mastraServer = new MastraServer({ app, mastra })
   await mastraServer.init()
 }
@@ -509,6 +515,7 @@ app.get('/api/system-status', async (_request, response) => {
       agentProvider: health.agentProvider,
       mastraReady: health.mastraReady,
       mastraServerEnabled: health.mastraServerEnabled,
+      mastraStorage: health.mastraStorage,
       mastraRuntime: health.mastraRuntime,
       mastraEndpointConfigured: health.mastraEndpointConfigured,
       model: health.mastraModel,
@@ -1153,6 +1160,7 @@ async function shutdown(signal: NodeJS.Signals) {
     })
     await runtimeRepositories.close()
     await neo4jGraphStore?.close()
+    await embeddedMastra?.shutdown()
     if (databaseEngine === 'sqlite') db.close()
     logEvent('info', 'server.shutdown.complete', { signal })
   } catch (error) {
