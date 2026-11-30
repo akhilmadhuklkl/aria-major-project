@@ -45,6 +45,7 @@ flowchart LR
 | GET | `/audit-logs` | Lists recent administrative and support action metadata for authorized administrators. | Security audit trail |
 | GET | `/interim-status` | Returns interim milestone readiness and final pending items. | Report/demo evidence |
 | POST | `/chat` | Creates or continues a conversation and generates an assistant response. | Customer Chat |
+| POST | `/integrations/inbound` | Accepts an authenticated provider-neutral channel message and routes it through the normal ARIA response flow. | External channel adapter |
 | GET | `/conversations` | Lists persisted support conversations. | Agent Workspace |
 | GET | `/conversations/page` | Returns a bounded conversation page with total count and continuation metadata. | Agent Workspace |
 | GET | `/conversations/:id/export` | Downloads a plain-text export of conversation metadata and messages. | Agent Workspace |
@@ -97,6 +98,7 @@ Response fields:
 | `database` | Database engine, currently `sqlite`. |
 | `mastraReady` | Whether the backend has Mastra-ready integration points. |
 | `mastraServerEnabled` | Whether the local Mastra Express adapter is enabled. |
+| `mastraStorage` | Mastra storage engine: `sqlite`, `postgres`, or `not-in-use`. |
 | `mastraModel` | Configured model name. |
 | `llmProvider` | Configured provider preference. |
 | `llmProviderConfigured` | Whether the selected provider key is present locally. |
@@ -145,7 +147,7 @@ Response fields:
 | `backend` | API service name, operational state, and local API base URL. |
 | `database` | SQLite engine status, conversation count, feedback count, and knowledge count. |
 | `retrieval` | Semantic retrieval mode, fallback mode, embedding model, stored embedding count, and vector dimensions. |
-| `ai` | Active agent provider, Mastra readiness, configured model, provider name, and whether the provider key exists. |
+| `ai` | Active agent provider, Mastra readiness, runtime, storage engine, configured model, provider name, and whether the provider key exists. |
 | `learning` | Number of tracked knowledge sources and sources affected by feedback learning. |
 
 Example response:
@@ -277,6 +279,30 @@ Important behavior:
 - Uses semantic retrieval first and keyword retrieval as fallback.
 - Uses Mastra/Gemini when configured, otherwise keeps the demo stable with local knowledge fallback.
 - Returns `shouldEscalate: true` for unrelated questions where no reliable support source is found.
+
+## POST /integrations/inbound
+
+Accepts a provider-neutral message from an external channel and sends it through the same conversation, retrieval, response, and escalation flow as Customer Chat. The endpoint is disabled unless `CHANNEL_WEBHOOK_SECRET` is configured with a value of at least 16 characters.
+
+Required header:
+
+```text
+X-ARIA-Channel-Token: configured-channel-secret
+```
+
+Request body:
+
+```json
+{
+  "channel": "slack",
+  "message": "Where is my refund?",
+  "customerName": "Maya Chen",
+  "language": "en",
+  "externalMessageId": "slack-message-123"
+}
+```
+
+The `channel` and `message` fields are required. `conversationId` can continue an existing ARIA conversation; `language` accepts `en`, `hi`, or `es`. The response includes the ARIA `conversationId`, generated `message`, and the full assistant response metadata. Provider-specific connectors can translate their native payloads into this contract without duplicating ARIA persistence or retrieval logic.
 
 ## GET /conversations
 

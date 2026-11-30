@@ -34,6 +34,10 @@ DATABASE_ENGINE=postgres DATABASE_URL=postgresql://aria:change-me-before-use@loc
 
 Set `MASTRA_STORAGE_AUTO_INIT=false` only after the migration succeeds. `verify:mastra` performs a read-only domain and workflow-run query. Use `MASTRA_DATABASE_URL` or `MASTRA_DATABASE_SCHEMA` when Mastra should use a separate PostgreSQL database or schema.
 
+### Inbound channel adapter
+
+The optional provider-neutral endpoint `POST /api/integrations/inbound` accepts `{ channel, message, conversationId?, customerName?, language?, externalMessageId? }` and routes the message through the normal conversation, retrieval, response, and escalation flow. Configure `CHANNEL_WEBHOOK_SECRET` with a random value of at least 16 characters and send it in `X-ARIA-Channel-Token`. The endpoint is rate-limited and remains disabled when the secret is absent. Provider-specific Slack, WhatsApp, Teams, or email adapters can translate their native payloads into this contract later.
+
 ## PostgreSQL migration preparation
 
 The PostgreSQL service is opt-in so the default demo remains SQLite-backed:

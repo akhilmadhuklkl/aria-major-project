@@ -24,6 +24,7 @@ import {
   LocalEmbeddingService,
 } from './embedding-service.js'
 import { createWebhookService, normalizeWebhookEvents, validateWebhookUrl, webhookEvents, type WebhookEvent } from './webhooks.js'
+import { isUsableChannelSecret, matchesChannelToken, parseInboundChannelMessage } from './channel-integration.js'
 import { Neo4jGraphStore } from './neo4j-graph-store.js'
 import { getRuntimeMetrics, recordRequest } from './metrics.js'
 import { databaseEngine } from './database-runtime.js'
@@ -72,6 +73,7 @@ const app = express()
 const allowedOrigins = (process.env.CORS_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean)
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'too many authentication attempts; try again later' } })
 const chatLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'too many chat requests; try again later' } })
+const channelWebhookLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'too many channel messages; try again later' } })
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
@@ -175,6 +177,10 @@ app.use((_request, response, next) => {
 app.use('/api/auth', authLimiter)
 
 app.use('/api', (request, response, next) => {
+  if (request.path === '/integrations/inbound') {
+    next()
+    return
+  }
   if (request.path.startsWith('/auth')) {
     next()
     return
@@ -556,15 +562,16 @@ app.get('/api/interim-status', (_request, response) => {
       'PostgreSQL runtime selection with migration, backup/restore, and CI smoke verification',
       'Hosted PostgreSQL configuration preflight, verification, and rollback runbook',
       'Durable Mastra workflow and observability storage with CI migration and verification',
+      'Generic authenticated inbound channel adapter with conversation routing',
     ],
     pendingForFinal: [
       'Managed PostgreSQL deployment execution and monitored rollout',
-      'Optional external channel integrations and hosted Mastra Studio operations',
+      'Optional provider-specific external channel integrations and hosted Mastra Studio operations',
     ],
   })
 })
 
-async function processChatRequest(query: string, requestedConversationId: number, language: string) {
+async function processChatRequest(query: string, requestedConversationId: number, language: string, customerName = 'Demo Customer') {
   const startedAt = Date.now()
   const now = new Date().toISOString()
   let conversationId = Number.isInteger(requestedConversationId) ? requestedConversationId : 0
@@ -572,7 +579,7 @@ async function processChatRequest(query: string, requestedConversationId: number
   if (!conversationId) {
     const subject = query.length > 48 ? `${query.slice(0, 45)}...` : query
     const created = await conversationRepository.createConversation({
-      customerName: 'Demo Customer', subject, status: 'open', priority: 'normal', topic: inferTopic(query),
+      customerName, subject, status: 'open', priority: 'normal', topic: inferTopic(query),
       assignedTo: null, tags: [], escalated: false, createdAt: now, updatedAt: now,
     })
     conversationId = created.id
@@ -617,6 +624,33 @@ function parseChatRequest(request: express.Request) {
   const language = ['en', 'hi', 'es'].includes(requestedLanguage) ? requestedLanguage : 'en'
   return { query, requestedConversationId, language }
 }
+
+app.post('/api/integrations/inbound', channelWebhookLimiter, async (request, response) => {
+  const configuredSecret = process.env.CHANNEL_WEBHOOK_SECRET
+  if (!isUsableChannelSecret(configuredSecret)) {
+    response.status(503).json({ error: 'inbound channel integration is not configured' })
+    return
+  }
+  if (!matchesChannelToken(configuredSecret, request.header('X-ARIA-Channel-Token'))) {
+    response.status(401).json({ error: 'invalid channel credentials' })
+    return
+  }
+
+  const payload = parseInboundChannelMessage(request.body)
+  if (!payload) {
+    response.status(400).json({ error: 'channel, message, and valid optional fields are required' })
+    return
+  }
+
+  const result = await processChatRequest(payload.message, payload.conversationId, payload.language, payload.customerName)
+  response.json({
+    channel: payload.channel,
+    externalMessageId: payload.externalMessageId,
+    conversationId: result.conversationId,
+    message: result.answer,
+    response: result,
+  })
+})
 
 app.post('/api/chat', chatLimiter, async (request, response) => {
   const { query, requestedConversationId, language } = parseChatRequest(request)

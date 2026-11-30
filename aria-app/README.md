@@ -198,6 +198,8 @@ If the embedded Mastra call or Gemini is unavailable, ARIA keeps the demo stable
 
 When embedded Mastra is enabled, ARIA stores Mastra workflow and observability state durably. SQLite uses `data/mastra.db`; PostgreSQL uses the configured `DATABASE_URL` in the `mastra` schema by default. For a deployment that manages schema changes separately, run `npm run migrate:mastra` with the target environment and then set `MASTRA_STORAGE_AUTO_INIT=false` for the runtime.
 
+Optional external channels can submit messages through the authenticated provider-neutral endpoint `POST /api/integrations/inbound` after setting `CHANNEL_WEBHOOK_SECRET`. The adapter returns the ARIA conversation ID and generated response, allowing a future Slack, WhatsApp, Teams, or email connector to reuse the same backend workflow without duplicating retrieval or persistence logic.
+
 ## Production Build
 
 Create a production build:
