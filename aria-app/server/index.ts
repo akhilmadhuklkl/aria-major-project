@@ -555,6 +555,7 @@ app.get('/api/interim-status', (_request, response) => {
       'Signed webhook integrations with delivery retries, testing, audit logs, and pause/resume controls',
       'PostgreSQL runtime selection with migration, backup/restore, and CI smoke verification',
       'Hosted PostgreSQL configuration preflight, verification, and rollback runbook',
+      'Durable Mastra workflow and observability storage with CI migration and verification',
     ],
     pendingForFinal: [
       'Managed PostgreSQL deployment execution and monitored rollout',

@@ -72,6 +72,7 @@ try {
       && implementationStatus.completed.includes('Signed webhook integrations with delivery retries, testing, audit logs, and pause/resume controls')
       && implementationStatus.completed.includes('PostgreSQL runtime selection with migration, backup/restore, and CI smoke verification')
       && implementationStatus.completed.includes('Hosted PostgreSQL configuration preflight, verification, and rollback runbook')
+      && implementationStatus.completed.includes('Durable Mastra workflow and observability storage with CI migration and verification')
       && implementationStatus.completed.includes('Embedded Mastra agent can serve the main chat flow with automatic local fallback')
       && implementationStatus.completed.includes('Registered Mastra support-response workflow for Studio discovery and execution')
       && implementationStatus.pendingForFinal.includes('Managed PostgreSQL deployment execution and monitored rollout')
