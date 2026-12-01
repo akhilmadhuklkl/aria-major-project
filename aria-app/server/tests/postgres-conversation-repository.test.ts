@@ -27,3 +27,28 @@ test('PostgreSQL conversation repository returns missing identities and propagat
   const failing = createPostgresConversationRepository({ query: async () => { throw new Error('database unavailable') } } as unknown as Pick<Pool, 'query'>)
   await assert.rejects(failing.listConversations(), /database unavailable/)
 })
+
+test('PostgreSQL conversation repository maps external delivery identities', async () => {
+  const createdAt = new Date().toISOString()
+  const repository = createPostgresConversationRepository({
+    query: async (sql: string, values: unknown[]) => {
+      assert.match(sql, /external_message_id = \$2/)
+      assert.deepEqual(values, ['slack', 'slack-message-123'])
+      return {
+        rows: [{
+          id: 'message-123', conversationId: '42', role: 'customer', content: 'Where is my refund?',
+          confidence: null, sources: null, sourceScores: null, retrievalMethod: null,
+          generationProvider: null, latencyMs: null, shouldEscalate: false, createdAt,
+          channel: 'slack', externalMessageId: 'slack-message-123',
+        }],
+      }
+    },
+  } as unknown as Pick<Pool, 'query'>)
+
+  assert.deepEqual(await repository.findMessageByExternalId('slack', 'slack-message-123'), {
+    id: 'message-123', conversationId: 42, role: 'customer', content: 'Where is my refund?',
+    confidence: null, sources: null, sourceScores: null, retrievalMethod: null,
+    generationProvider: null, latencyMs: null, shouldEscalate: false, createdAt,
+    channel: 'slack', externalMessageId: 'slack-message-123',
+  })
+})

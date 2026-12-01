@@ -54,6 +54,12 @@ CREATE TABLE IF NOT EXISTS messages (
   created_at TIMESTAMPTZ NOT NULL
 );
 
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS channel TEXT;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS external_message_id TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pg_messages_channel_external
+  ON messages(channel, external_message_id)
+  WHERE channel IS NOT NULL AND external_message_id IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS feedback (
   id TEXT PRIMARY KEY,
   message_id TEXT NOT NULL REFERENCES messages(id),

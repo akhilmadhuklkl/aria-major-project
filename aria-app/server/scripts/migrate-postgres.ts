@@ -35,7 +35,7 @@ try {
     ...row,
     vector: serializeJsonb(row.vector, []),
   }))
-  await copyTable('messages', ['id', 'conversation_id', 'role', 'content', 'confidence', 'sources', 'source_scores', 'retrieval_method', 'generation_provider', 'latency_ms', 'should_escalate', 'created_at'], (row) => ({
+  await copyTable('messages', ['id', 'conversation_id', 'role', 'content', 'confidence', 'sources', 'source_scores', 'retrieval_method', 'generation_provider', 'latency_ms', 'should_escalate', 'created_at', 'channel', 'external_message_id'], (row) => ({
     ...row,
     sources: serializeJsonb(row.sources),
     source_scores: serializeJsonb(row.source_scores),

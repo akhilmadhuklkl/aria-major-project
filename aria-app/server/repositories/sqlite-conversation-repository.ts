@@ -1,5 +1,5 @@
 import { db } from '../database.js'
-import type { ConversationRecord, ConversationRepository } from './conversation-repository.js'
+import type { ConversationRecord, ConversationRepository, MessageRecord } from './conversation-repository.js'
 
 function mapConversation(row: Record<string, unknown>) {
   return {
@@ -18,7 +18,7 @@ function mapConversation(row: Record<string, unknown>) {
 }
 
 function mapMessage(row: Record<string, unknown>) {
-  return {
+  const message: MessageRecord = {
     id: String(row.id),
     conversationId: Number(row.conversationId ?? row.conversation_id),
     role: String(row.role),
@@ -32,6 +32,9 @@ function mapMessage(row: Record<string, unknown>) {
     shouldEscalate: Boolean(row.shouldEscalate ?? row.should_escalate),
     createdAt: String(row.createdAt ?? row.created_at),
   }
+  if ('channel' in row) message.channel = row.channel as string | null
+  if ('externalMessageId' in row) message.externalMessageId = row.externalMessageId as string | null
+  return message
 }
 
 export const sqliteConversationRepository: ConversationRepository = {
@@ -88,11 +91,31 @@ export const sqliteConversationRepository: ConversationRepository = {
   },
 
   appendMessage(message) {
-    db.prepare(`
-      INSERT INTO messages (id, conversation_id, role, content, confidence, sources, source_scores, retrieval_method, generation_provider, latency_ms, should_escalate, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(message.id, message.conversationId, message.role, message.content, message.confidence ?? null, message.sources ? JSON.stringify(message.sources) : null, message.sourceScores ? JSON.stringify(message.sourceScores) : null, message.retrievalMethod ?? null, message.generationProvider ?? null, message.latencyMs ?? null, message.shouldEscalate ? 1 : 0, message.createdAt)
+    const values = [message.id, message.conversationId, message.role, message.content, message.confidence ?? null, message.sources ? JSON.stringify(message.sources) : null, message.sourceScores ? JSON.stringify(message.sourceScores) : null, message.retrievalMethod ?? null, message.generationProvider ?? null, message.latencyMs ?? null, message.shouldEscalate ? 1 : 0, message.createdAt]
+    if (message.channel && message.externalMessageId) {
+      db.prepare(`
+        INSERT INTO messages (id, conversation_id, role, content, confidence, sources, source_scores, retrieval_method, generation_provider, latency_ms, should_escalate, created_at, channel, external_message_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(...values, message.channel, message.externalMessageId)
+    } else {
+      db.prepare(`
+        INSERT INTO messages (id, conversation_id, role, content, confidence, sources, source_scores, retrieval_method, generation_provider, latency_ms, should_escalate, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(...values)
+    }
     return message
+  },
+
+  findMessageByExternalId(channel, externalMessageId) {
+    const row = db.prepare(`
+      SELECT id, conversation_id AS conversationId, role, content, confidence, sources,
+        source_scores AS sourceScores, retrieval_method AS retrievalMethod,
+        generation_provider AS generationProvider, latency_ms AS latencyMs,
+        should_escalate AS shouldEscalate, created_at AS createdAt,
+        channel, external_message_id AS externalMessageId
+      FROM messages WHERE channel = ? AND external_message_id = ? LIMIT 1
+    `).get(channel, externalMessageId) as Record<string, unknown> | undefined
+    return row ? mapMessage(row) : undefined
   },
 
   listMessages(conversationId) {

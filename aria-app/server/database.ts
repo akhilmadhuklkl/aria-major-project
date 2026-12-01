@@ -138,6 +138,10 @@ function runMigrations() {
       version: '008_webhook_delivery_logs',
       file: resolve('server', 'migrations', '008_webhook_delivery_logs.sql'),
     },
+    {
+      version: '009_inbound_channel_idempotency',
+      file: resolve('server', 'migrations', '009_inbound_channel_idempotency.sql'),
+    },
   ]
 
   for (const migration of migrations) {

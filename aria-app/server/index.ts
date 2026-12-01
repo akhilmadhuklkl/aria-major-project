@@ -37,7 +37,7 @@ import { errorMessage, logEvent } from './observability.js'
 import type { NewAuditLog } from './repositories/audit-repository.js'
 import type { AsyncKnowledgeRepository } from './repositories/knowledge-repository.js'
 import type { AsyncNotificationRepository } from './repositories/notification-repository.js'
-import type { ConversationPriority, ConversationStatus } from './repositories/conversation-repository.js'
+import type { ConversationPriority, ConversationStatus, MessageRecord } from './repositories/conversation-repository.js'
 
 const runtimeRepositories = createRuntimeRepositories(databaseEngine)
 const systemRepository = runtimeRepositories.system
@@ -563,6 +563,7 @@ app.get('/api/interim-status', (_request, response) => {
       'Hosted PostgreSQL configuration preflight, verification, and rollback runbook',
       'Durable Mastra workflow and observability storage with CI migration and verification',
       'Generic authenticated inbound channel adapter with conversation routing',
+      'Idempotent inbound channel delivery handling with durable message identities',
     ],
     pendingForFinal: [
       'Managed PostgreSQL deployment execution and monitored rollout',
@@ -571,10 +572,45 @@ app.get('/api/interim-status', (_request, response) => {
   })
 })
 
-async function processChatRequest(query: string, requestedConversationId: number, language: string, customerName = 'Demo Customer') {
+function toStoredAssistantResponse(message: MessageRecord, deduplicated = false) {
+  return {
+    id: message.id,
+    conversationId: message.conversationId,
+    role: 'assistant',
+    createdAt: message.createdAt,
+    latencyMs: message.latencyMs ?? 0,
+    answer: message.content,
+    confidence: message.confidence ?? 0,
+    sources: message.sources ?? [],
+    sourceScores: message.sourceScores ?? [],
+    retrievalMethod: message.retrievalMethod ?? 'stored',
+    generationProvider: message.generationProvider ?? 'stored',
+    shouldEscalate: message.shouldEscalate,
+    ...(deduplicated ? { deduplicated: true } : {}),
+  }
+}
+
+async function findStoredAssistantResponse(conversationId: number, deduplicated = false, afterCreatedAt?: string) {
+  const messages = await conversationRepository.listMessages(conversationId)
+  const assistant = [...messages].reverse().find((message) => message.role === 'assistant' && (!afterCreatedAt || message.createdAt >= afterCreatedAt))
+  return assistant ? toStoredAssistantResponse(assistant, deduplicated) : undefined
+}
+
+async function processChatRequest(query: string, requestedConversationId: number, language: string, customerName = 'Demo Customer', channel?: string, externalMessageId?: string) {
   const startedAt = Date.now()
   const now = new Date().toISOString()
   let conversationId = Number.isInteger(requestedConversationId) ? requestedConversationId : 0
+  let customerMessageRecorded = false
+
+  if (channel && externalMessageId) {
+    const existingMessage = await conversationRepository.findMessageByExternalId(channel, externalMessageId)
+    if (existingMessage) {
+      const storedResponse = await findStoredAssistantResponse(existingMessage.conversationId, true, existingMessage.createdAt)
+      if (storedResponse) return storedResponse
+      conversationId = existingMessage.conversationId
+      customerMessageRecorded = true
+    }
+  }
 
   if (!conversationId) {
     const subject = query.length > 48 ? `${query.slice(0, 45)}...` : query
@@ -585,8 +621,22 @@ async function processChatRequest(query: string, requestedConversationId: number
     conversationId = created.id
   }
 
-  const customerMessageId = crypto.randomUUID()
-  await conversationRepository.appendMessage({ id: customerMessageId, conversationId, role: 'customer', content: query, createdAt: now, shouldEscalate: false })
+  if (!customerMessageRecorded) {
+    const customerMessageId = crypto.randomUUID()
+    try {
+      await conversationRepository.appendMessage({
+        id: customerMessageId, conversationId, role: 'customer', content: query, createdAt: now, shouldEscalate: false,
+        channel, externalMessageId,
+      })
+    } catch (error) {
+      if (!channel || !externalMessageId) throw error
+      const existingMessage = await conversationRepository.findMessageByExternalId(channel, externalMessageId)
+      if (!existingMessage) throw error
+      const storedResponse = await findStoredAssistantResponse(existingMessage.conversationId, true, existingMessage.createdAt)
+      if (storedResponse) return storedResponse
+      conversationId = existingMessage.conversationId
+    }
+  }
 
   const result = await agent.generateResponse(query, language)
   const latencyMs = Math.max(0, Date.now() - startedAt)
@@ -642,12 +692,13 @@ app.post('/api/integrations/inbound', channelWebhookLimiter, async (request, res
     return
   }
 
-  const result = await processChatRequest(payload.message, payload.conversationId, payload.language, payload.customerName)
+  const result = await processChatRequest(payload.message, payload.conversationId, payload.language, payload.customerName, payload.channel, payload.externalMessageId)
   response.json({
     channel: payload.channel,
     externalMessageId: payload.externalMessageId,
     conversationId: result.conversationId,
     message: result.answer,
+    deduplicated: 'deduplicated' in result && result.deduplicated === true,
     response: result,
   })
 })

@@ -47,6 +47,24 @@ test('conversation repository preserves conversation and message fields', () => 
 
     assert.equal(sqliteConversationRepository.getConversation(conversation.id)?.subject, 'Repository contract test')
     assert.deepEqual(sqliteConversationRepository.listMessages(conversation.id), [message])
+    const externalMessage = sqliteConversationRepository.appendMessage({
+      id: `repository-channel-${Date.now()}`,
+      conversationId: conversation.id,
+      role: 'customer',
+      content: 'Where is my refund?',
+      shouldEscalate: false,
+      channel: 'slack',
+      externalMessageId: `slack-${Date.now()}`,
+      createdAt: now,
+    })
+    const foundExternalMessage = sqliteConversationRepository.findMessageByExternalId('slack', externalMessage.externalMessageId!)
+    assert.ok(foundExternalMessage)
+    assert.equal(foundExternalMessage.id, externalMessage.id)
+    assert.equal(foundExternalMessage.conversationId, externalMessage.conversationId)
+    assert.equal(foundExternalMessage.content, externalMessage.content)
+    assert.equal(foundExternalMessage.channel, externalMessage.channel)
+    assert.equal(foundExternalMessage.externalMessageId, externalMessage.externalMessageId)
+    assert.equal(sqliteConversationRepository.findMessageByExternalId('slack', 'missing-message'), undefined)
     assert.equal(sqliteConversationRepository.updateConversation(conversation.id, { status: 'pending', escalated: true })?.status, 'pending')
     assert.equal(sqliteConversationRepository.getCustomerContext(conversation.id)?.customer, 'Repository Test Customer')
   } finally {

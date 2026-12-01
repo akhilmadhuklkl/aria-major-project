@@ -302,7 +302,7 @@ Request body:
 }
 ```
 
-The `channel` and `message` fields are required. `conversationId` can continue an existing ARIA conversation; `language` accepts `en`, `hi`, or `es`. The response includes the ARIA `conversationId`, generated `message`, and the full assistant response metadata. Provider-specific connectors can translate their native payloads into this contract without duplicating ARIA persistence or retrieval logic.
+The `channel` and `message` fields are required. `conversationId` can continue an existing ARIA conversation; `language` accepts `en`, `hi`, or `es`. `externalMessageId` is optional, but when supplied it is stored with the channel and makes retries idempotent: a repeated delivery returns the original assistant response with `deduplicated: true` instead of creating another message pair. The response includes the ARIA `conversationId`, generated `message`, and the full assistant response metadata. Provider-specific connectors can translate their native payloads into this contract without duplicating ARIA persistence or retrieval logic.
 
 ## GET /conversations
 

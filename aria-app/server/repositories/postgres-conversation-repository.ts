@@ -52,13 +52,38 @@ export function createPostgresConversationRepository(client: Pick<Pool | PoolCli
       return result.rows[0] ? mapConversation(result.rows[0]) : undefined
     },
     async appendMessage(message) {
-      await client.query(`
-        INSERT INTO messages (id, conversation_id, role, content, confidence, sources, source_scores, retrieval_method, generation_provider, latency_ms, should_escalate, created_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-      `, [message.id, message.conversationId, message.role, message.content, message.confidence ?? null,
+      const values = [message.id, message.conversationId, message.role, message.content, message.confidence ?? null,
         message.sources ? JSON.stringify(message.sources) : null, message.sourceScores ? JSON.stringify(message.sourceScores) : null,
-        message.retrievalMethod ?? null, message.generationProvider ?? null, message.latencyMs ?? null, message.shouldEscalate, message.createdAt])
+        message.retrievalMethod ?? null, message.generationProvider ?? null, message.latencyMs ?? null, message.shouldEscalate, message.createdAt]
+      if (message.channel && message.externalMessageId) {
+        await client.query(`
+          INSERT INTO messages (id, conversation_id, role, content, confidence, sources, source_scores, retrieval_method, generation_provider, latency_ms, should_escalate, created_at, channel, external_message_id)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        `, [...values, message.channel, message.externalMessageId])
+      } else {
+        await client.query(`
+          INSERT INTO messages (id, conversation_id, role, content, confidence, sources, source_scores, retrieval_method, generation_provider, latency_ms, should_escalate, created_at)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        `, values)
+      }
       return message
+    },
+    async findMessageByExternalId(channel, externalMessageId) {
+      const result = await client.query<MessageRow>(`
+        SELECT id, conversation_id AS "conversationId", role, content, confidence, sources,
+          source_scores AS "sourceScores", retrieval_method AS "retrievalMethod",
+          generation_provider AS "generationProvider", latency_ms AS "latencyMs",
+          should_escalate AS "shouldEscalate", created_at AS "createdAt",
+          channel, external_message_id AS "externalMessageId"
+        FROM messages WHERE channel = $1 AND external_message_id = $2 LIMIT 1
+      `, [channel, externalMessageId])
+      const row = result.rows[0]
+      if (!row) return undefined
+      return {
+        ...row,
+        conversationId: Number(row.conversationId),
+        createdAt: new Date(row.createdAt).toISOString(),
+      }
     },
     async listMessages(conversationId) {
       const result = await client.query<MessageRow>(`

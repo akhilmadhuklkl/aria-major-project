@@ -160,6 +160,9 @@ function createAsyncSqliteConversationRepository(): AsyncConversationRepository 
     async appendMessage(message) {
       return sqliteConversationRepository.appendMessage(message)
     },
+    async findMessageByExternalId(channel, externalMessageId) {
+      return sqliteConversationRepository.findMessageByExternalId(channel, externalMessageId)
+    },
     async getLatestAssistantMessageId(conversationId) {
       return sqliteConversationRepository.getLatestAssistantMessageId(conversationId)
     },
