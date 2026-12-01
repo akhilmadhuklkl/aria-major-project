@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createChannelSignature, isUsableChannelSecret, matchesChannelSignature, matchesChannelToken, parseInboundChannelMessage } from '../channel-integration.js'
+import { createChannelSignature, getChannelAuthenticationMode, isUsableChannelSecret, matchesChannelSignature, matchesChannelToken, parseInboundChannelMessage } from '../channel-integration.js'
 
 test('inbound channel payloads normalize safe defaults', () => {
   assert.deepEqual(parseInboundChannelMessage({ channel: 'slack', message: 'Where is my refund?', language: 'de' }), {
@@ -36,4 +36,11 @@ test('channel signatures bind the exact body and reject stale deliveries', () =>
   assert.equal(matchesChannelSignature(secret, String(timestamp), `${body} `, signature, timestamp * 1000), false)
   assert.equal(matchesChannelSignature(secret, String(timestamp), body, signature, timestamp * 1000 + 301_000), false)
   assert.equal(matchesChannelSignature('wrong-channel-secret', String(timestamp), body, signature, timestamp * 1000), false)
+})
+
+test('channel authentication mode defaults safely and rejects unknown values', () => {
+  assert.equal(getChannelAuthenticationMode(undefined), 'either')
+  assert.equal(getChannelAuthenticationMode('SIGNATURE'), 'signature')
+  assert.equal(getChannelAuthenticationMode('token'), 'token')
+  assert.equal(getChannelAuthenticationMode('unknown'), undefined)
 })

@@ -79,6 +79,7 @@ try {
       && implementationStatus.completed.includes('Hosted PostgreSQL configuration preflight, verification, and rollback runbook')
       && implementationStatus.completed.includes('Durable Mastra workflow and observability storage with CI migration and verification')
       && implementationStatus.completed.includes('Generic authenticated inbound channel adapter with conversation routing')
+      && implementationStatus.completed.includes('Configurable inbound channel authentication policy with signature-only deployment mode')
       && implementationStatus.completed.includes('Embedded Mastra agent can serve the main chat flow with automatic local fallback')
       && implementationStatus.completed.includes('Registered Mastra support-response workflow for Studio discovery and execution')
       && implementationStatus.pendingForFinal.includes('Managed PostgreSQL deployment execution and monitored rollout')

@@ -25,6 +25,14 @@ test('production configuration rejects unsafe public API settings', () => {
   assert.equal(checks.find((check) => check.name === 'Explicit CORS origins configured')?.passed, false)
 })
 
+test('production configuration validates inbound channel authentication mode', () => {
+  const signatureOnly = inspectProductionConfig({ ...validEnvironment, CHANNEL_WEBHOOK_AUTH_MODE: 'signature' })
+  assert.equal(signatureOnly.find((check) => check.name === 'Inbound channel authentication mode')?.passed, true)
+
+  const invalid = inspectProductionConfig({ ...validEnvironment, CHANNEL_WEBHOOK_AUTH_MODE: 'shared-secret-only' })
+  assert.equal(invalid.find((check) => check.name === 'Inbound channel authentication mode')?.passed, false)
+})
+
 test('production configuration accepts a remote Mastra provider without a local model key', () => {
   const checks = inspectProductionConfig({ ...validEnvironment, GOOGLE_GENERATIVE_AI_API_KEY: '', MASTRA_AGENT_URL: 'https://mastra.example.com/api/agents/aria/generate' })
   assert.equal(checks.find((check) => check.name === 'AI provider configured')?.passed, true)

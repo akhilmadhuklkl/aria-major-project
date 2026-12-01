@@ -51,6 +51,10 @@ export function inspectProductionConfig(env: NodeJS.ProcessEnv = process.env): P
   const graphConfigured = graphStore !== 'neo4j' || Boolean(env.NEO4J_URI?.trim() && env.NEO4J_USER?.trim() && env.NEO4J_PASSWORD?.trim())
   addCheck(checks, 'Knowledge graph configuration', graphConfigured, graphStore === 'neo4j' ? 'Neo4j URI, user, and password configured' : 'SQLite graph store selected')
 
+  const channelAuthenticationMode = env.CHANNEL_WEBHOOK_AUTH_MODE?.trim().toLowerCase() || 'either'
+  const channelAuthenticationModeValid = channelAuthenticationMode === 'token' || channelAuthenticationMode === 'signature' || channelAuthenticationMode === 'either'
+  addCheck(checks, 'Inbound channel authentication mode', channelAuthenticationModeValid, channelAuthenticationModeValid ? `CHANNEL_WEBHOOK_AUTH_MODE=${channelAuthenticationMode}` : 'CHANNEL_WEBHOOK_AUTH_MODE must be token, signature, or either')
+
   const port = Number(env.PORT ?? 8787)
   addCheck(checks, 'Application port valid', Number.isInteger(port) && port > 0 && port <= 65535, `PORT=${String(env.PORT ?? 8787)}`)
   return checks

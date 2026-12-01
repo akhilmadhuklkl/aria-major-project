@@ -290,7 +290,7 @@ Authentication may use the compatibility token header:
 X-ARIA-Channel-Token: configured-channel-secret
 ```
 
-For replay-resistant delivery, use these headers instead. The signature is `HMAC-SHA256(CHANNEL_WEBHOOK_SECRET, timestamp + "." + exact raw JSON request body)`, formatted as `sha256=<hex digest>`. Timestamps outside a five-minute window are rejected.
+For replay-resistant delivery, use these headers instead. The signature is `HMAC-SHA256(CHANNEL_WEBHOOK_SECRET, timestamp + "." + exact raw JSON request body)`, formatted as `sha256=<hex digest>`. Timestamps outside a five-minute window are rejected. Set `CHANNEL_WEBHOOK_AUTH_MODE=signature` in a deployment to reject token-header authentication entirely; the default `either` mode supports both during connector migration.
 
 ```text
 X-ARIA-Channel-Timestamp: 1760000000

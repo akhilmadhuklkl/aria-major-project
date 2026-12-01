@@ -1,6 +1,12 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
 export const channelSignatureToleranceSeconds = 300
+export type ChannelAuthenticationMode = 'token' | 'signature' | 'either'
+
+export function getChannelAuthenticationMode(value: string | undefined): ChannelAuthenticationMode | undefined {
+  const normalized = value?.trim().toLowerCase() || 'either'
+  return normalized === 'token' || normalized === 'signature' || normalized === 'either' ? normalized : undefined
+}
 
 export type InboundChannelMessage = {
   channel: string

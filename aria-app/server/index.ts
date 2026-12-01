@@ -24,7 +24,7 @@ import {
   LocalEmbeddingService,
 } from './embedding-service.js'
 import { createWebhookService, normalizeWebhookEvents, validateWebhookUrl, webhookEvents, type WebhookEvent } from './webhooks.js'
-import { isUsableChannelSecret, matchesChannelSignature, matchesChannelToken, parseInboundChannelMessage } from './channel-integration.js'
+import { getChannelAuthenticationMode, isUsableChannelSecret, matchesChannelSignature, matchesChannelToken, parseInboundChannelMessage } from './channel-integration.js'
 import { Neo4jGraphStore } from './neo4j-graph-store.js'
 import { getRuntimeMetrics, recordRequest } from './metrics.js'
 import { databaseEngine } from './database-runtime.js'
@@ -573,6 +573,7 @@ app.get('/api/interim-status', (_request, response) => {
       'Idempotent inbound channel delivery handling with durable message identities',
       'Inbound channel delivery audit events without message-content logging',
       'Signed inbound channel requests with timestamp replay protection',
+      'Configurable inbound channel authentication policy with signature-only deployment mode',
     ],
     pendingForFinal: [
       'Managed PostgreSQL deployment execution and monitored rollout',
@@ -690,13 +691,20 @@ app.post('/api/integrations/inbound', channelWebhookLimiter, async (request, res
     response.status(503).json({ error: 'inbound channel integration is not configured' })
     return
   }
-  const tokenAuthenticated = matchesChannelToken(configuredSecret, request.header('X-ARIA-Channel-Token'))
-  const signatureAuthenticated = matchesChannelSignature(
-    configuredSecret,
-    request.header('X-ARIA-Channel-Timestamp'),
-    (request as RequestWithRawBody).rawBody,
-    request.header('X-ARIA-Channel-Signature'),
-  )
+  const authenticationMode = getChannelAuthenticationMode(process.env.CHANNEL_WEBHOOK_AUTH_MODE)
+  if (!authenticationMode) {
+    response.status(503).json({ error: 'inbound channel authentication mode is invalid' })
+    return
+  }
+  const tokenAuthenticated = authenticationMode !== 'signature'
+    && matchesChannelToken(configuredSecret, request.header('X-ARIA-Channel-Token'))
+  const signatureAuthenticated = authenticationMode !== 'token'
+    && matchesChannelSignature(
+      configuredSecret,
+      request.header('X-ARIA-Channel-Timestamp'),
+      (request as RequestWithRawBody).rawBody,
+      request.header('X-ARIA-Channel-Signature'),
+    )
   if (!tokenAuthenticated && !signatureAuthenticated) {
     response.status(401).json({ error: 'invalid channel credentials' })
     return
