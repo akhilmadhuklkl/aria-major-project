@@ -564,6 +564,7 @@ app.get('/api/interim-status', (_request, response) => {
       'Durable Mastra workflow and observability storage with CI migration and verification',
       'Generic authenticated inbound channel adapter with conversation routing',
       'Idempotent inbound channel delivery handling with durable message identities',
+      'Inbound channel delivery audit events without message-content logging',
     ],
     pendingForFinal: [
       'Managed PostgreSQL deployment execution and monitored rollout',
@@ -688,17 +689,34 @@ app.post('/api/integrations/inbound', channelWebhookLimiter, async (request, res
 
   const payload = parseInboundChannelMessage(request.body)
   if (!payload) {
+    const channel = request.body && typeof request.body === 'object' && typeof request.body.channel === 'string'
+      ? request.body.channel.trim().slice(0, 40)
+      : undefined
+    await recordAudit(request, { action: 'channel.inbound.rejected', entityType: 'channel_message', metadata: { channel, reason: 'invalid_payload' } })
     response.status(400).json({ error: 'channel, message, and valid optional fields are required' })
     return
   }
 
   const result = await processChatRequest(payload.message, payload.conversationId, payload.language, payload.customerName, payload.channel, payload.externalMessageId)
+  const deduplicated = 'deduplicated' in result && result.deduplicated === true
+  await recordAudit(request, {
+    action: deduplicated ? 'channel.inbound.duplicate' : 'channel.inbound.processed',
+    entityType: 'channel_message',
+    entityId: payload.externalMessageId ?? result.id,
+    metadata: {
+      channel: payload.channel,
+      conversationId: result.conversationId,
+      externalMessageId: payload.externalMessageId,
+      deduplicated,
+      shouldEscalate: result.shouldEscalate,
+    },
+  })
   response.json({
     channel: payload.channel,
     externalMessageId: payload.externalMessageId,
     conversationId: result.conversationId,
     message: result.answer,
-    deduplicated: 'deduplicated' in result && result.deduplicated === true,
+    deduplicated,
     response: result,
   })
 })
