@@ -574,6 +574,7 @@ app.get('/api/interim-status', (_request, response) => {
       'Inbound channel delivery audit events without message-content logging',
       'Signed inbound channel requests with timestamp replay protection',
       'Configurable inbound channel authentication policy with signature-only deployment mode',
+      'Manual production verification workflow for PostgreSQL deployment',
     ],
     pendingForFinal: [
       'Managed PostgreSQL deployment execution and monitored rollout',

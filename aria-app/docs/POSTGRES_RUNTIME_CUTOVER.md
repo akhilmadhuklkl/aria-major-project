@@ -75,3 +75,5 @@ Knowledge graph persistence is now the eighth feature boundary. Graph node and r
 - The default SQLite demo path remains available for local development.
 
 The current migration, backup, restore, preflight, and Compose runtime commands are documented in `DEPLOYMENT.md`. This document records the completed cross-engine runtime work and the remaining hosted deployment execution.
+
+The repository also includes a manual `Production verification` GitHub Actions workflow. Once a hosted service is deployed, it runs the existing read-only deployment verification and API smoke scripts against a supplied `/api` URL using a protected `SMOKE_API_TOKEN`; it does not perform the deployment itself.

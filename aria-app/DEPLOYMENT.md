@@ -129,6 +129,19 @@ For a managed rollout, use this order:
 4. Route traffic only after `PRODUCTION_API_URL=https://your-api.example.com/api SMOKE_API_TOKEN=... npm run verify:deployment` passes with `database=postgres` and confirms embedded Mastra storage when enabled; then run `VALIDATION_API_URL=https://your-api.example.com/api SMOKE_API_TOKEN=... npm run check:api`.
 5. For rollback, stop traffic, redeploy the previous known-good image, verify `/api/ready`, and restore a database backup only after explicitly approving data rollback.
 
+### Manual GitHub production verification
+
+The repository includes a manual, read-only GitHub Actions workflow named `Production verification`. It does not deploy or mutate production data. It runs `verify:deployment` and `check:api` against the supplied API URL using the PostgreSQL expectation and a protected smoke token.
+
+Before using it:
+
+1. Create a GitHub `production` environment for the repository.
+2. Add `SMOKE_API_TOKEN` as an environment secret. Use a valid support or admin bearer token with access to the read-only smoke endpoints.
+3. Open **Actions > Production verification > Run workflow** and enter the production API base URL ending in `/api`.
+4. Treat any failed readiness, PostgreSQL, Mastra storage, correlation-header, or API smoke check as a rollback/triage signal before routing traffic.
+
+The workflow is intentionally manual so a deployment owner can choose the target and approve the verification window. It never prints the smoke token and does not run mutating API calls.
+
 - Set `AUTH_REQUIRED=true`.
 - Set `CORS_ORIGINS` to the exact production frontend origin(s); do not leave permissive CORS enabled publicly.
 - Use a strong PostgreSQL password and `DB_SSL=true` for hosted PostgreSQL.

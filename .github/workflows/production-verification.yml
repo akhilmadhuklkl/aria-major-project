@@ -1,0 +1,51 @@
+name: Production verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      production_api_url:
+        description: 'Production API base URL ending with /api'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify hosted PostgreSQL deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    defaults:
+      run:
+        working-directory: aria-app
+    env:
+      PRODUCTION_API_URL: ${{ inputs.production_api_url }}
+      VALIDATION_API_URL: ${{ inputs.production_api_url }}
+      EXPECTED_DATABASE_ENGINE: postgres
+      SMOKE_API_TOKEN: ${{ secrets.SMOKE_API_TOKEN }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: aria-app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Require the protected smoke token
+        shell: bash
+        run: test -n "$SMOKE_API_TOKEN"
+
+      - name: Verify deployment readiness and configuration
+        run: npm run verify:deployment
+
+      - name: Run read-only API smoke check
+        run: npm run check:api
