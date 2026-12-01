@@ -24,7 +24,7 @@ import {
   LocalEmbeddingService,
 } from './embedding-service.js'
 import { createWebhookService, normalizeWebhookEvents, validateWebhookUrl, webhookEvents, type WebhookEvent } from './webhooks.js'
-import { isUsableChannelSecret, matchesChannelToken, parseInboundChannelMessage } from './channel-integration.js'
+import { isUsableChannelSecret, matchesChannelSignature, matchesChannelToken, parseInboundChannelMessage } from './channel-integration.js'
 import { Neo4jGraphStore } from './neo4j-graph-store.js'
 import { getRuntimeMetrics, recordRequest } from './metrics.js'
 import { databaseEngine } from './database-runtime.js'
@@ -104,6 +104,8 @@ const roleGuard = (...roles: ('admin' | 'support_agent' | 'customer')[]) => (
   authRequired ? authService.requireRole(...roles) : (_request: express.Request, _response: express.Response, next: express.NextFunction) => next()
 )
 
+type RequestWithRawBody = express.Request & { rawBody?: Buffer }
+
 function getLlmProviderConfigured() {
   if (llmProvider === 'google-gemini') {
     return Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim())
@@ -156,7 +158,12 @@ async function getHealthSnapshot() {
 
 app.use(helmet())
 app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : true }))
-app.use(express.json({ limit: '1mb' }))
+app.use(express.json({
+  limit: '1mb',
+  verify: (request, _response, buffer) => {
+    (request as RequestWithRawBody).rawBody = Buffer.from(buffer)
+  },
+}))
 app.use((_request, response, next) => {
   const requestId = crypto.randomUUID()
   response.setHeader('X-Request-ID', requestId)
@@ -565,6 +572,7 @@ app.get('/api/interim-status', (_request, response) => {
       'Generic authenticated inbound channel adapter with conversation routing',
       'Idempotent inbound channel delivery handling with durable message identities',
       'Inbound channel delivery audit events without message-content logging',
+      'Signed inbound channel requests with timestamp replay protection',
     ],
     pendingForFinal: [
       'Managed PostgreSQL deployment execution and monitored rollout',
@@ -682,17 +690,25 @@ app.post('/api/integrations/inbound', channelWebhookLimiter, async (request, res
     response.status(503).json({ error: 'inbound channel integration is not configured' })
     return
   }
-  if (!matchesChannelToken(configuredSecret, request.header('X-ARIA-Channel-Token'))) {
+  const tokenAuthenticated = matchesChannelToken(configuredSecret, request.header('X-ARIA-Channel-Token'))
+  const signatureAuthenticated = matchesChannelSignature(
+    configuredSecret,
+    request.header('X-ARIA-Channel-Timestamp'),
+    (request as RequestWithRawBody).rawBody,
+    request.header('X-ARIA-Channel-Signature'),
+  )
+  if (!tokenAuthenticated && !signatureAuthenticated) {
     response.status(401).json({ error: 'invalid channel credentials' })
     return
   }
+  const authenticationMethod = tokenAuthenticated ? 'token' : 'signature'
 
   const payload = parseInboundChannelMessage(request.body)
   if (!payload) {
     const channel = request.body && typeof request.body === 'object' && typeof request.body.channel === 'string'
       ? request.body.channel.trim().slice(0, 40)
       : undefined
-    await recordAudit(request, { action: 'channel.inbound.rejected', entityType: 'channel_message', metadata: { channel, reason: 'invalid_payload' } })
+    await recordAudit(request, { action: 'channel.inbound.rejected', entityType: 'channel_message', metadata: { channel, reason: 'invalid_payload', authenticationMethod } })
     response.status(400).json({ error: 'channel, message, and valid optional fields are required' })
     return
   }
@@ -709,6 +725,7 @@ app.post('/api/integrations/inbound', channelWebhookLimiter, async (request, res
       externalMessageId: payload.externalMessageId,
       deduplicated,
       shouldEscalate: result.shouldEscalate,
+      authenticationMethod,
     },
   })
   response.json({

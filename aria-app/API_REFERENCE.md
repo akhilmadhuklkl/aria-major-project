@@ -284,10 +284,17 @@ Important behavior:
 
 Accepts a provider-neutral message from an external channel and sends it through the same conversation, retrieval, response, and escalation flow as Customer Chat. The endpoint is disabled unless `CHANNEL_WEBHOOK_SECRET` is configured with a value of at least 16 characters.
 
-Required header:
+Authentication may use the compatibility token header:
 
 ```text
 X-ARIA-Channel-Token: configured-channel-secret
+```
+
+For replay-resistant delivery, use these headers instead. The signature is `HMAC-SHA256(CHANNEL_WEBHOOK_SECRET, timestamp + "." + exact raw JSON request body)`, formatted as `sha256=<hex digest>`. Timestamps outside a five-minute window are rejected.
+
+```text
+X-ARIA-Channel-Timestamp: 1760000000
+X-ARIA-Channel-Signature: sha256=<hex digest>
 ```
 
 Request body:

@@ -1,4 +1,6 @@
-import { timingSafeEqual } from 'node:crypto'
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+export const channelSignatureToleranceSeconds = 300
 
 export type InboundChannelMessage = {
   channel: string
@@ -17,6 +19,34 @@ export function matchesChannelToken(expected: string | undefined, provided: stri
   if (!isUsableChannelSecret(expected) || !provided?.trim()) return false
   const expectedBuffer = Buffer.from(expected!.trim())
   const providedBuffer = Buffer.from(provided.trim())
+  return expectedBuffer.length === providedBuffer.length && timingSafeEqual(expectedBuffer, providedBuffer)
+}
+
+export function createChannelSignature(secret: string, timestamp: string | number, rawBody: string | Buffer) {
+  const body = typeof rawBody === 'string' ? Buffer.from(rawBody) : rawBody
+  const digest = createHmac('sha256', secret.trim())
+    .update(Buffer.from(`${timestamp}.`))
+    .update(body)
+    .digest('hex')
+  return `sha256=${digest}`
+}
+
+export function matchesChannelSignature(
+  secret: string | undefined,
+  timestamp: string | undefined,
+  rawBody: string | Buffer | undefined,
+  provided: string | undefined,
+  now = Date.now(),
+) {
+  if (!isUsableChannelSecret(secret) || !timestamp?.trim() || !rawBody || !provided?.trim()) return false
+  const timestampSeconds = Number(timestamp)
+  if (!Number.isSafeInteger(timestampSeconds) || timestampSeconds <= 0 || Math.abs(now - timestampSeconds * 1000) > channelSignatureToleranceSeconds * 1000) return false
+
+  const providedDigest = provided.trim().replace(/^sha256=/i, '')
+  if (!/^[a-f0-9]{64}$/i.test(providedDigest)) return false
+  const expectedDigest = createChannelSignature(secret!, timestampSeconds, rawBody).slice('sha256='.length)
+  const expectedBuffer = Buffer.from(expectedDigest, 'hex')
+  const providedBuffer = Buffer.from(providedDigest, 'hex')
   return expectedBuffer.length === providedBuffer.length && timingSafeEqual(expectedBuffer, providedBuffer)
 }
 
