@@ -16,6 +16,7 @@ export type ConversationRecord = {
 }
 
 export type ConversationPageFilters = {
+  assignment?: 'assigned' | 'unassigned'
   assignedTo?: string | null
   status?: ConversationStatus
   priority?: ConversationPriority

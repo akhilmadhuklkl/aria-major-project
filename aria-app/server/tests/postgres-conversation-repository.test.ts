@@ -28,12 +28,12 @@ test('PostgreSQL conversation pages parameterize management filters and sort saf
   }
   const repository = createPostgresConversationRepository({ query } as unknown as Pick<Pool, 'query'>)
   const page = await repository.listConversationPage(10, 0, 'refund', {
-    assignedTo: null, status: 'pending', priority: 'high', tag: 'refund', sortBy: 'priority',
+    assignment: 'assigned', status: 'pending', priority: 'high', tag: 'refund', sortBy: 'priority',
   })
 
   assert.equal(page.total, 1)
   assert.match(calls[0].sql, /customer_name ILIKE \$1/)
-  assert.match(calls[0].sql, /assigned_to IS NULL/)
+  assert.match(calls[0].sql, /assigned_to IS NOT NULL/)
   assert.match(calls[0].sql, /status = \$4/)
   assert.match(calls[0].sql, /priority = \$5/)
   assert.match(calls[0].sql, /tags @> \$6::jsonb/)

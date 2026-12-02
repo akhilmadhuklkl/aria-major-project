@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { AgentThreadMessage, AuditLog, AuthUser, View, Conversation, ConversationQueueCounts, AnalyticsSummary, ChatMessage, CustomerContext, GraphNode, GraphRelationship, KnowledgeItem, NewKnowledgeItem, RuntimeMetrics, SystemStatus, WebhookDelivery, WebhookSubscription } from './types'
+import type { AgentThreadMessage, AuditLog, AuthUser, View, Conversation, ConversationListFilters, ConversationQueueCounts, AnalyticsSummary, ChatMessage, CustomerContext, GraphNode, GraphRelationship, KnowledgeItem, NewKnowledgeItem, RuntimeMetrics, SystemStatus, WebhookDelivery, WebhookSubscription } from './types'
 import type { Language } from './i18n'
 import { assistantSuggestions, conversations as conversationsData, conversationThreads, knowledgeItems } from './constants'
 import { api } from './api'
@@ -21,6 +21,7 @@ export default function App() {
   const [conversationHasMore, setConversationHasMore] = useState(false)
   const [conversationLoading, setConversationLoading] = useState(false)
   const [queueCounts, setQueueCounts] = useState<ConversationQueueCounts>({ mine: 0, unassigned: 0, attention: 0 })
+  const [conversationFilters, setConversationFilters] = useState<ConversationListFilters>({ queue: 'mine', status: 'all', priority: 'all', tag: '', sortBy: 'recent' })
   const [supportAgents, setSupportAgents] = useState<AuthUser[]>([])
   const [customerContext, setCustomerContext] = useState<CustomerContext>()
   const [suggestions, setSuggestions] = useState<Record<number, string>>(assistantSuggestions)
@@ -45,6 +46,7 @@ export default function App() {
   const [graphNodes, setGraphNodes] = useState<GraphNode[]>([])
   const [graphRelationships, setGraphRelationships] = useState<GraphRelationship[]>([])
   const graphRequestVersion = useRef(0)
+  const conversationPageRequestVersion = useRef(0)
   const [analytics, setAnalytics] = useState<AnalyticsSummary>()
   const [systemStatus, setSystemStatus] = useState<SystemStatus>()
   const [runtimeMetrics, setRuntimeMetrics] = useState<RuntimeMetrics>()
@@ -79,14 +81,8 @@ export default function App() {
   useEffect(() => {
     if (authLoading || (authRequired && !authUser)) return
     const requestVersion = ++graphRequestVersion.current
-    void Promise.allSettled([api.getConversationPage(), api.getKnowledge(), api.getAnalytics(), api.getSystemStatus(), api.getKnowledgeGraph()])
-      .then(([conversationsResult, knowledgeResult, analyticsResult, statusResult, graphResult]) => {
-        if (conversationsResult.status === 'fulfilled' && conversationsResult.value.items.length > 0) {
-          setConversations(conversationsResult.value.items)
-          setConversationHasMore(conversationsResult.value.hasMore)
-          setQueueCounts(conversationsResult.value.queueCounts)
-          setSelectedConversation((current) => conversationsResult.value.items.find((item) => item.id === current.id) ?? conversationsResult.value.items[0])
-        }
+    void Promise.allSettled([api.getKnowledge(), api.getAnalytics(), api.getSystemStatus(), api.getKnowledgeGraph()])
+      .then(([knowledgeResult, analyticsResult, statusResult, graphResult]) => {
         if (knowledgeResult.status === 'fulfilled') setRemoteKnowledge(knowledgeResult.value)
         if (analyticsResult.status === 'fulfilled') setAnalytics(analyticsResult.value)
         if (statusResult.status === 'fulfilled') {
@@ -107,15 +103,20 @@ export default function App() {
   useEffect(() => {
     if (authLoading || (authRequired && !authUser)) return
     const timeout = window.setTimeout(() => {
-      void api.getConversationPage(50, 0, topSearch.trim()).then((page) => {
+      const requestVersion = ++conversationPageRequestVersion.current
+      setConversationLoading(true)
+      void api.getConversationPage(50, 0, topSearch.trim(), conversationFilters).then((page) => {
+        if (requestVersion !== conversationPageRequestVersion.current) return
         setConversations(page.items)
         setConversationHasMore(page.hasMore)
         setQueueCounts(page.queueCounts)
         setSelectedConversation((current) => page.items.find((item) => item.id === current.id) ?? page.items[0] ?? current)
-      }).catch(() => undefined)
+      }).catch(() => undefined).finally(() => {
+        if (requestVersion === conversationPageRequestVersion.current) setConversationLoading(false)
+      })
     }, 250)
     return () => window.clearTimeout(timeout)
-  }, [authLoading, authRequired, authUser, topSearch])
+  }, [authLoading, authRequired, authUser, conversationFilters, topSearch])
 
   async function refreshSystemStatus() {
     try {
@@ -143,7 +144,7 @@ export default function App() {
     if (conversationLoading || !conversationHasMore) return
     setConversationLoading(true)
     try {
-      const page = await api.getConversationPage(50, conversations.length)
+      const page = await api.getConversationPage(50, conversations.length, topSearch.trim(), conversationFilters)
       setConversations((current) => [...current, ...page.items.filter((item) => !current.some((existing) => existing.id === item.id))])
       setConversationHasMore(page.hasMore)
     } finally {
@@ -332,6 +333,10 @@ export default function App() {
   function selectAgentConversation(conversation: Conversation) {
     setSelectedConversation(conversation)
     setSuggestionStatus('Ready for review')
+  }
+
+  function updateConversationFilters(changes: Partial<ConversationListFilters>) {
+    setConversationFilters((current) => ({ ...current, ...changes }))
   }
 
   async function updateConversation(id: number, changes: Partial<Pick<Conversation, 'status' | 'priority' | 'assignedTo' | 'tags' | 'escalated'>>) {
@@ -540,6 +545,8 @@ export default function App() {
               messages={agentThreads[selectedConversation.id] ?? []}
               onSendMessage={addAgentMessage}
               searchQuery={topSearch}
+              conversationFilters={conversationFilters}
+              onConversationFiltersChange={updateConversationFilters}
               suggestion={suggestions[selectedConversation.id] ?? ''}
               setSuggestion={(value) => setSuggestions((current) => ({ ...current, [selectedConversation.id]: value }))}
               status={suggestionStatus}

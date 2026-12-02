@@ -144,7 +144,8 @@ function buildConversationFilter(filters: ConversationPageFilters, search: strin
     conditions.push('(customer_name LIKE ? OR subject LIKE ? OR tags LIKE ?)')
     args.push(`%${search}%`, `%${search}%`, `%${JSON.stringify(search).slice(1, -1)}%`)
   }
-  if (filters.assignedTo === null) conditions.push("(assigned_to IS NULL OR assigned_to = '')")
+  if (filters.assignment === 'assigned') conditions.push("(assigned_to IS NOT NULL AND assigned_to != '')")
+  else if (filters.assignment === 'unassigned' || filters.assignedTo === null) conditions.push("(assigned_to IS NULL OR assigned_to = '')")
   else if (filters.assignedTo) {
     conditions.push('assigned_to = ?')
     args.push(filters.assignedTo)

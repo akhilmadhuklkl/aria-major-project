@@ -1,4 +1,4 @@
-import type { AgentThreadMessage, AuthUser, Conversation, ConversationQueueCounts, CustomerContext } from '../../types'
+import type { AgentThreadMessage, AuthUser, Conversation, ConversationListFilters, ConversationQueueCounts, CustomerContext } from '../../types'
 import { ConversationList } from './ConversationList'
 import { ChatPanel } from './ChatPanel'
 import { AIPanel } from './AIPanel'
@@ -10,6 +10,8 @@ export interface AgentWorkspaceProps {
   messages: AgentThreadMessage[]
   onSendMessage: (message: string, type?: 'agent' | 'note') => void
   searchQuery: string
+  conversationFilters: ConversationListFilters
+  onConversationFiltersChange: (changes: Partial<ConversationListFilters>) => void
   suggestion: string
   setSuggestion: (value: string) => void
   status: string
@@ -33,6 +35,8 @@ export function AgentWorkspace({
   messages,
   onSendMessage,
   searchQuery,
+  conversationFilters,
+  onConversationFiltersChange,
   suggestion,
   setSuggestion,
   status,
@@ -50,7 +54,7 @@ export function AgentWorkspace({
 }: AgentWorkspaceProps) {
   return (
     <section className="workspace-grid">
-      <ConversationList selected={selected} conversations={conversations} onSelect={onSelect} searchQuery={searchQuery} onUpdateConversation={onUpdateConversation} onLoadMore={onLoadMore} conversationHasMore={conversationHasMore} conversationLoading={conversationLoading} queueCounts={queueCounts} />
+      <ConversationList selected={selected} conversations={conversations} onSelect={onSelect} searchQuery={searchQuery} conversationFilters={conversationFilters} onConversationFiltersChange={onConversationFiltersChange} onLoadMore={onLoadMore} conversationHasMore={conversationHasMore} conversationLoading={conversationLoading} queueCounts={queueCounts} />
       <ChatPanel key={selected.id} selected={selected} messages={messages} onSendMessage={onSendMessage} onUpdateConversation={onUpdateConversation} onExport={onExport} supportAgents={supportAgents} customerContext={customerContext} />
       <AIPanel
         suggestion={suggestion}

@@ -821,18 +821,21 @@ app.get('/api/conversations/page', async (request, response) => {
 })
 
 function parseConversationPageFilters(query: express.Request['query']): ConversationPageFilters | { error: string } {
+  const queueQuery = typeof query.queue === 'string' ? query.queue.toLowerCase() : undefined
   const assignedToQuery = typeof query.assignedTo === 'string' ? query.assignedTo.trim() : undefined
   const statusQuery = typeof query.status === 'string' ? query.status.toLowerCase() : undefined
   const priorityQuery = typeof query.priority === 'string' ? query.priority.toLowerCase() : undefined
   const sortQuery = typeof query.sort === 'string' ? query.sort.toLowerCase() : undefined
   const tag = typeof query.tag === 'string' ? query.tag.trim().slice(0, 40) : undefined
   const filters: ConversationPageFilters = {
+    assignment: queueQuery === 'mine' ? 'assigned' : queueQuery === 'unassigned' ? 'unassigned' : undefined,
     assignedTo: assignedToQuery === 'unassigned' ? null : assignedToQuery || undefined,
     status: statusQuery as ConversationStatus | undefined,
     priority: priorityQuery as ConversationPriority | undefined,
     tag: tag || undefined,
     sortBy: sortQuery as ConversationPageFilters['sortBy'] | undefined,
   }
+  if (queueQuery && !['all', 'mine', 'unassigned'].includes(queueQuery)) return { error: 'invalid conversation queue filter' }
   if (filters.status && !['open', 'pending', 'resolved'].includes(filters.status)) return { error: 'invalid conversation status filter' }
   if (filters.priority && !['low', 'normal', 'high'].includes(filters.priority)) return { error: 'invalid conversation priority filter' }
   if (filters.sortBy && !['recent', 'priority', 'customer'].includes(filters.sortBy)) return { error: 'invalid conversation sort filter' }

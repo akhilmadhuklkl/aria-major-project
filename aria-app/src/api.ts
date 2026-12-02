@@ -1,4 +1,4 @@
-import type { AgentThreadMessage, AnalyticsSummary, AuditLog, AuthUser, Conversation, ConversationQueueCounts, CustomerContext, GraphNode, GraphRelationship, KnowledgeItem, NewKnowledgeItem, Notification, RuntimeMetrics, SourceScore, SystemStatus, WebhookDelivery, WebhookSubscription } from './types'
+import type { AgentThreadMessage, AnalyticsSummary, AuditLog, AuthUser, Conversation, ConversationListFilters, ConversationQueueCounts, CustomerContext, GraphNode, GraphRelationship, KnowledgeItem, NewKnowledgeItem, Notification, RuntimeMetrics, SourceScore, SystemStatus, WebhookDelivery, WebhookSubscription } from './types'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8787/api'
 const AUTH_TOKEN_KEY = 'aria.auth.token'
@@ -254,8 +254,14 @@ export const api = {
     return request(`/conversations/${id}`, { method: 'PATCH', body: JSON.stringify(input) })
   },
 
-  async getConversationPage(limit = 50, offset = 0, search = ''): Promise<{ items: Conversation[]; total: number; hasMore: boolean; queueCounts: ConversationQueueCounts }> {
-    const result = await request<{ items: Array<ConversationRow>; total: number; hasMore: boolean; queueCounts: ConversationQueueCounts }>(`/conversations/page?limit=${limit}&offset=${offset}&q=${encodeURIComponent(search)}`)
+  async getConversationPage(limit = 50, offset = 0, search = '', filters?: ConversationListFilters): Promise<{ items: Conversation[]; total: number; hasMore: boolean; queueCounts: ConversationQueueCounts }> {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset), q: search })
+    if (filters?.queue) params.set('queue', filters.queue)
+    if (filters?.status && filters.status !== 'all') params.set('status', filters.status)
+    if (filters?.priority && filters.priority !== 'all') params.set('priority', filters.priority)
+    if (filters?.tag.trim()) params.set('tag', filters.tag.trim())
+    if (filters?.sortBy) params.set('sort', filters.sortBy)
+    const result = await request<{ items: Array<ConversationRow>; total: number; hasMore: boolean; queueCounts: ConversationQueueCounts }>(`/conversations/page?${params.toString()}`)
     return { ...result, items: result.items.map(mapConversationRow) }
   },
 
