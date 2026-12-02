@@ -1,4 +1,5 @@
-import { CircleHelp, KeyRound, LogOut, Settings, Sparkles } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleHelp, KeyRound, LogOut, Settings, Sparkles } from 'lucide-react'
+import { useState } from 'react'
 import type { AuthUser, View } from '../../types'
 import type { Language } from '../../i18n'
 import { translate } from '../../i18n'
@@ -18,10 +19,11 @@ export interface SidebarProps {
 }
 
 export function Sidebar({ view, onChange, onHelp, onSettings, user, onLogin, onLogout, language, onLanguageChange, attentionCount }: SidebarProps) {
+  const [collapsed, setCollapsed] = useState(true)
   const visibleNavItems = navItems.filter((item) => !user || user.role !== 'customer' || item.id === 'customer')
 
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar ${collapsed ? 'is-collapsed' : 'is-expanded'}`}>
       <div className="brand" aria-label="ARIA">
         <div className="brand-mark"><Sparkles size={19} /></div>
         <span>ARIA</span>
@@ -57,6 +59,14 @@ export function Sidebar({ view, onChange, onHelp, onSettings, user, onLogin, onL
         ) : (
           <button className="nav-item sign-in-link" onClick={onLogin} aria-label="Sign in"><KeyRound size={18} /><span>Sign in</span></button>
         )}
+        <button
+          className="sidebar-toggle"
+          onClick={() => setCollapsed((current) => !current)}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {collapsed ? <ChevronRight size={19} /> : <ChevronLeft size={19} />}
+        </button>
       </div>
     </aside>
   )

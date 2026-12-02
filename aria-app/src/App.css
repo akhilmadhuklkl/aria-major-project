@@ -32,6 +32,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .app-shell { display: flex; min-width: 0; height: 100vh; overflow: hidden; background: var(--canvas); color: var(--ink); }
 .sidebar { width: 224px; height: 100vh; flex: 0 0 224px; min-width: 0; overflow: hidden; background: #fbfcfc; border-right: 1px solid var(--line); padding: 18px 12px 14px; display: flex; flex-direction: column; }
+.sidebar.is-collapsed { width: 70px; flex-basis: 70px; }
+.sidebar.is-collapsed .brand span, .sidebar.is-collapsed .nav-item span, .sidebar.is-collapsed .profile-mini > div, .sidebar.is-collapsed .profile-mini > svg, .sidebar.is-collapsed .nav-item b { display: none; }
+.sidebar.is-collapsed .brand, .sidebar.is-collapsed .nav-item { justify-content: center; padding-inline: 0; }
+.sidebar.is-collapsed .brand { height: 52px; flex-direction: column; gap: 8px; }
+.sidebar.is-collapsed .profile-mini { display: flex; justify-content: center; padding-inline: 0; }
+.sidebar.is-collapsed .language-picker { justify-items: center; padding-inline: 0; }
+.sidebar.is-collapsed .language-picker > span { display: none; }
+.sidebar.is-collapsed .language-picker select { width: 52px; padding-inline: 2px; font-size: 8px; }
 .brand { height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 9px; font-size: 18px; font-weight: 800; color: #153d39; }
 .brand-mark, .ai-icon { width: 32px; height: 32px; border-radius: 7px; display: grid; place-items: center; background: var(--teal-dark); color: white; }
 .nav-list { display: grid; gap: 4px; margin-top: 28px; }
@@ -49,6 +57,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .profile-action { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--muted); }
 .profile-action:hover { background: var(--teal-soft); color: var(--teal-dark); }
 .sign-in-link { margin-top: 14px; border-top: 1px solid var(--line); border-radius: 0; padding-top: 14px; height: 48px; }
+.sidebar-toggle { width: 100%; height: 42px; margin-top: 8px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
+.sidebar-toggle:hover { background: #f0f5f3; color: var(--ink); }
 
 .auth-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 20% 0%, rgba(13, 129, 118, .14), transparent 34%), var(--canvas); color: var(--ink); }
 .auth-card { width: min(100%, 430px); padding: 30px; border: 1px solid #d9e5e1; border-radius: 12px; background: var(--surface); box-shadow: 0 24px 60px rgba(24, 61, 54, .14); }
@@ -530,14 +540,6 @@ tbody tr:last-child td { border-bottom: 0; }
 .insight-row span { margin-top: 3px; color: var(--muted); font-size: 8px; line-height: 1.4; }
 
 @media (max-width: 1160px) {
-  .sidebar { width: 70px; flex-basis: 70px; }
-  .brand span, .nav-item span, .profile-mini > div, .profile-mini > svg, .nav-item b { display: none; }
-  .brand, .nav-item { justify-content: center; padding: 0; }
-  .brand { height: 52px; flex-direction: column; gap: 8px; }
-  .profile-mini { display: flex; justify-content: center; padding-inline: 0; }
-  .language-picker { justify-items: center; padding-inline: 0; }
-  .language-picker > span { display: none; }
-  .language-picker select { width: 52px; padding-inline: 2px; font-size: 8px; }
   .workspace-grid { grid-template-columns: 220px minmax(390px, 1.5fr) minmax(275px, 1fr); }
 }
 
@@ -558,9 +560,10 @@ tbody tr:last-child td { border-bottom: 0; }
 
 @media (max-width: 700px) {
   .app-shell, .app-body { max-width: 100vw; height: 100vh; height: 100dvh; overflow-x: hidden; }
-  .sidebar { width: 52px; flex-basis: 52px; padding-inline: 6px; }
-  .brand-mark { width: 34px; }
-  .language-picker select { width: 46px; }
+  .sidebar.is-collapsed { width: 52px; flex-basis: 52px; padding-inline: 6px; }
+  .sidebar.is-collapsed .brand-mark { width: 34px; }
+  .sidebar.is-collapsed .language-picker select { width: 46px; }
+  .sidebar.is-expanded { width: 200px; flex-basis: 200px; }
   .topbar { height: auto; min-height: 62px; flex-basis: auto; padding: 10px 12px; align-items: flex-start; }
   .topbar h1 { font-size: 16px; }
   .online-status { max-width: calc(100vw - 110px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
