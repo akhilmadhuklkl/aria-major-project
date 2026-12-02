@@ -351,6 +351,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .customer-composer input { height: 41px; min-width: 0; padding: 0 12px; border: 1px solid #cfded9; border-radius: 6px; outline-color: var(--teal); background: #fbfdfc; color: var(--ink); font-size: 11px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .75); }
 .customer-composer input:focus { background: white; border-color: #8ec7bb; }
 .customer-context { border: 1px solid #d9e5e1; border-radius: 8px; background: white; box-shadow: 0 14px 36px rgba(24, 61, 54, 0.09); overflow: hidden; }
+.workspace-customer-context { max-height: 132px; overflow-y: auto; scrollbar-gutter: stable; }
+.workspace-customer-context::-webkit-scrollbar { width: 7px; }
+.workspace-customer-context::-webkit-scrollbar-thumb { border-radius: 4px; background: #b8cbc6; }
+.workspace-customer-context::-webkit-scrollbar-track { background: #f2f7f5; }
 .customer-context-intro { padding: 18px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #ffffff 0%, #f6faf9 100%); }
 .customer-context h2 { margin: 0; font-size: 14px; }
 .customer-context p { margin: 7px 0 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
