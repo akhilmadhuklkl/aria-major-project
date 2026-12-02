@@ -31,7 +31,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .error-boundary-card p { margin: 9px 0 20px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 
 .app-shell { display: flex; min-width: 0; height: 100vh; overflow: hidden; background: var(--canvas); color: var(--ink); }
-.sidebar { width: 224px; height: 100vh; flex: 0 0 224px; min-width: 0; overflow: hidden; background: #fbfcfc; border-right: 1px solid var(--line); padding: 18px 12px 14px; display: flex; flex-direction: column; }
+.sidebar { width: 224px; height: 100vh; flex: 0 0 224px; min-width: 0; overflow: hidden; background: #fbfcfc; border-right: 1px solid var(--line); padding: 18px 12px 14px; display: flex; flex-direction: column; transition: width .18s ease, flex-basis .18s ease, padding-inline .18s ease; }
 .sidebar.is-collapsed { width: 70px; flex-basis: 70px; }
 .sidebar.is-collapsed .brand span, .sidebar.is-collapsed .nav-item span, .sidebar.is-collapsed .profile-mini > div, .sidebar.is-collapsed .profile-mini > svg, .sidebar.is-collapsed .nav-item b { display: none; }
 .sidebar.is-collapsed .brand, .sidebar.is-collapsed .nav-item { justify-content: center; padding-inline: 0; }
