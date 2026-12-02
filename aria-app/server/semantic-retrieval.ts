@@ -31,8 +31,8 @@ export class SemanticKnowledgeRetriever {
     if (!normalizedQuery) return []
 
     const queryVector = await this.embeddingService.embed(normalizedQuery)
-    const limit = options.limit ?? 3
-    const threshold = options.threshold ?? defaultSemanticThreshold
+    const limit = Math.max(1, Math.min(50, Math.floor(options.limit ?? 3)))
+    const threshold = clamp(options.threshold ?? defaultSemanticThreshold, 0, 1)
 
     return (await this.loadEmbeddedKnowledge())
       .filter((item) => item.dimensions === queryVector.length)
@@ -54,6 +54,10 @@ export class SemanticKnowledgeRetriever {
   async dispose() {
     await this.embeddingService.dispose()
   }
+}
+
+function clamp(value: number, minimum: number, maximum: number) {
+  return Number.isFinite(value) ? Math.min(maximum, Math.max(minimum, value)) : minimum
 }
 
 export function cosineSimilarity(first: number[], second: number[]) {

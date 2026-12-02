@@ -8,7 +8,7 @@ import rateLimit from 'express-rate-limit'
 import multer from 'multer'
 import { createAgentService, getAgentProvider } from './agent-service.js'
 import { calculateFeedbackAdjustment, FeedbackAdaptationRanker, neutralQualityScore } from './feedback-adaptation.js'
-import { HybridKnowledgeRetriever } from './hybrid-retrieval.js'
+import { getRetrievalConfig, HybridKnowledgeRetriever } from './hybrid-retrieval.js'
 import { searchKnowledge } from './keyword-retrieval.js'
 import { SemanticKnowledgeRetriever } from './semantic-retrieval.js'
 import {
@@ -137,6 +137,7 @@ function getLlmProviderConfigured() {
 
 async function getHealthSnapshot() {
   const embeddingStats = await knowledgeRepository.getKnowledgeEmbeddingStats()
+  const retrievalConfig = getRetrievalConfig()
 
   return {
     service: 'ARIA API',
@@ -158,10 +159,11 @@ async function getHealthSnapshot() {
       embeddingModel: 'Xenova/all-MiniLM-L6-v2',
       storedEmbeddings: embeddingStats.count,
       dimensions: embeddingStats.maximumDimensions,
-      semanticThreshold: Number(process.env.RETRIEVAL_SEMANTIC_THRESHOLD ?? 0.2),
-      hybridThreshold: Number(process.env.RETRIEVAL_HYBRID_THRESHOLD ?? 0.28),
-      semanticWeight: Number(process.env.RETRIEVAL_SEMANTIC_WEIGHT ?? 0.7),
-      keywordWeight: Number(process.env.RETRIEVAL_KEYWORD_WEIGHT ?? 0.3),
+      semanticThreshold: retrievalConfig.semanticThreshold,
+      hybridThreshold: retrievalConfig.hybridThreshold,
+      semanticWeight: retrievalConfig.semanticWeight,
+      keywordWeight: retrievalConfig.keywordWeight,
+      minimumKeywordCoverage: retrievalConfig.minimumKeywordCoverage,
       confidenceThreshold: Number(process.env.AI_CONFIDENCE_THRESHOLD ?? 0.7),
     },
     authRequired,
