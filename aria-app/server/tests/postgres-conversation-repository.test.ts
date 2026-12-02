@@ -18,6 +18,29 @@ test('PostgreSQL conversation updates bind partial fields, explicit clears, and 
   assert.equal(calls[2].values[9], 0)
 })
 
+test('PostgreSQL conversation pages parameterize management filters and sort safely', async () => {
+  const calls: Array<{ sql: string; values: unknown[] }> = []
+  const query = async (sql: string, values: unknown[] = []) => {
+    calls.push({ sql, values })
+    if (sql.startsWith('SELECT COUNT')) return { rows: [{ count: '1' }] }
+    if (sql.includes('COUNT(*) FILTER')) return { rows: [{ mine: '1', unassigned: '0', attention: '1' }] }
+    return { rows: [] }
+  }
+  const repository = createPostgresConversationRepository({ query } as unknown as Pick<Pool, 'query'>)
+  const page = await repository.listConversationPage(10, 0, 'refund', {
+    assignedTo: null, status: 'pending', priority: 'high', tag: 'refund', sortBy: 'priority',
+  })
+
+  assert.equal(page.total, 1)
+  assert.match(calls[0].sql, /customer_name ILIKE \$1/)
+  assert.match(calls[0].sql, /assigned_to IS NULL/)
+  assert.match(calls[0].sql, /status = \$4/)
+  assert.match(calls[0].sql, /priority = \$5/)
+  assert.match(calls[0].sql, /tags @> \$6::jsonb/)
+  assert.deepEqual(calls[0].values, ['%refund%', '%refund%', '%refund%', 'pending', 'high', '["refund"]'])
+  assert.match(calls[2].sql, /CASE priority WHEN 'high'/)
+})
+
 test('PostgreSQL conversation repository returns missing identities and propagates failures', async () => {
   const repository = createPostgresConversationRepository({ query: async () => ({ rows: [] }) } as unknown as Pick<Pool, 'query'>)
   assert.equal(await repository.getConversation(-1), undefined)

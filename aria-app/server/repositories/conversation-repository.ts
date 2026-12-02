@@ -15,6 +15,14 @@ export type ConversationRecord = {
   updatedAt: string
 }
 
+export type ConversationPageFilters = {
+  assignedTo?: string | null
+  status?: ConversationStatus
+  priority?: ConversationPriority
+  tag?: string
+  sortBy?: 'recent' | 'priority' | 'customer'
+}
+
 export type MessageRecord = {
   id: string
   conversationId: number
@@ -34,7 +42,7 @@ export type MessageRecord = {
 
 export interface ConversationRepository {
   listConversations(): ConversationRecord[]
-  listConversationPage(limit: number, offset: number, search: string): {
+  listConversationPage(limit: number, offset: number, search: string, filters?: ConversationPageFilters): {
     items: ConversationRecord[]; total: number
     queueCounts: { mine: number; unassigned: number; attention: number }
   }

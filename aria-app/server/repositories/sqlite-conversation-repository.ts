@@ -1,5 +1,5 @@
 import { db } from '../database.js'
-import type { ConversationRecord, ConversationRepository, MessageRecord } from './conversation-repository.js'
+import type { ConversationPageFilters, ConversationRecord, ConversationRepository, MessageRecord } from './conversation-repository.js'
 
 function mapConversation(row: Record<string, unknown>) {
   return {
@@ -43,9 +43,8 @@ export const sqliteConversationRepository: ConversationRepository = {
       .map((row) => mapConversation(row as Record<string, unknown>))
   },
 
-  listConversationPage(limit, offset, search) {
-    const clause = search ? ' WHERE customer_name LIKE ? OR subject LIKE ? OR tags LIKE ?' : ''
-    const args = search ? [`%${search}%`, `%${search}%`, `%${search}%`] : []
+  listConversationPage(limit, offset, search, filters = {}) {
+    const { clause, args } = buildConversationFilter(filters, search)
     const total = (db.prepare(`SELECT COUNT(*) AS count FROM conversations${clause}`).get(...args) as { count: number }).count
     const queueCounts = db.prepare(`
       SELECT
@@ -54,7 +53,7 @@ export const sqliteConversationRepository: ConversationRepository = {
         COALESCE(SUM(CASE WHEN status IN ('open', 'pending') OR escalated = 1 THEN 1 ELSE 0 END), 0) AS attention
       FROM conversations
     `).get() as { mine: number; unassigned: number; attention: number }
-    const items = db.prepare(`SELECT * FROM conversations${clause} ORDER BY updated_at DESC LIMIT ? OFFSET ?`)
+    const items = db.prepare(`SELECT * FROM conversations${clause} ORDER BY ${conversationOrderBy(filters.sortBy)} LIMIT ? OFFSET ?`)
       .all(...args, limit, offset).map((row) => mapConversation(row as Record<string, unknown>))
     return { items, total, queueCounts }
   },
@@ -136,4 +135,37 @@ export const sqliteConversationRepository: ConversationRepository = {
     const history = db.prepare('SELECT id, customer_name AS customerName, subject, status, priority, topic, assigned_to AS assignedTo, tags, escalated, created_at AS createdAt, updated_at AS updatedAt, (SELECT content FROM messages WHERE conversation_id = conversations.id ORDER BY created_at DESC LIMIT 1) AS lastMessage FROM conversations WHERE customer_name = ? AND id != ? ORDER BY updated_at DESC LIMIT 5').all(conversation.customerName, conversationId).map((row) => ({ ...mapConversation(row as Record<string, unknown>), lastMessage: (row as Record<string, unknown>).lastMessage as string | null }))
     return { customer: conversation.customerName, ...counts, topics, history }
   },
+}
+
+function buildConversationFilter(filters: ConversationPageFilters, search: string) {
+  const conditions: string[] = []
+  const args: string[] = []
+  if (search) {
+    conditions.push('(customer_name LIKE ? OR subject LIKE ? OR tags LIKE ?)')
+    args.push(`%${search}%`, `%${search}%`, `%${JSON.stringify(search).slice(1, -1)}%`)
+  }
+  if (filters.assignedTo === null) conditions.push("(assigned_to IS NULL OR assigned_to = '')")
+  else if (filters.assignedTo) {
+    conditions.push('assigned_to = ?')
+    args.push(filters.assignedTo)
+  }
+  if (filters.status) {
+    conditions.push('status = ?')
+    args.push(filters.status)
+  }
+  if (filters.priority) {
+    conditions.push('priority = ?')
+    args.push(filters.priority)
+  }
+  if (filters.tag) {
+    conditions.push('tags LIKE ?')
+    args.push(`%${JSON.stringify(filters.tag).slice(1, -1)}%`)
+  }
+  return { clause: conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '', args }
+}
+
+function conversationOrderBy(sortBy: ConversationPageFilters['sortBy']) {
+  if (sortBy === 'priority') return "CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END, updated_at DESC"
+  if (sortBy === 'customer') return 'customer_name COLLATE NOCASE ASC, updated_at DESC'
+  return 'updated_at DESC'
 }
