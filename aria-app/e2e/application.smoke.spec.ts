@@ -211,7 +211,10 @@ test.describe('ARIA application smoke coverage', () => {
     await page.getByRole('combobox', { name: 'Filter by priority' }).selectOption('High')
     await expect(page.locator('.conversation-row')).not.toHaveCount(0)
 
+    const sortedPageResponse = page.waitForResponse((response) => response.url().includes('/api/conversations/page') && response.url().includes('sort=customer') && response.ok())
     await page.getByRole('combobox', { name: 'Sort conversations' }).selectOption('customer')
+    await sortedPageResponse
+    await expect(page.locator('.conversation-list')).toHaveAttribute('aria-busy', 'false')
     const customers = await page.locator('.conversation-row strong').allTextContents()
     expect(customers).toEqual([...customers].sort((first, second) => first.localeCompare(second)))
 

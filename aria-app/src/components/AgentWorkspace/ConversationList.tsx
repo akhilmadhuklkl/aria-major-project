@@ -69,7 +69,7 @@ export function ConversationList({ selected, conversations, onSelect, searchQuer
           </button>
         ))}
         {visibleConversations.length === 0 && (
-          <div className="queue-empty">No conversations match the current filters{searchQuery ? ` for "${searchQuery}"` : ''}.</div>
+          <div className="queue-empty">{searchQuery ? `No conversations match "${searchQuery}".` : 'No conversations match the current filters.'}</div>
         )}
         {conversationHasMore && (
           <button className="queue-load-more" onClick={() => void onLoadMore()} disabled={conversationLoading}>
