@@ -2,6 +2,7 @@ import {
   defaultSemanticThreshold,
   SemanticKnowledgeRetriever,
 } from '../semantic-retrieval.js'
+import { HybridKnowledgeRetriever } from '../hybrid-retrieval.js'
 import { searchKnowledge } from '../keyword-retrieval.js'
 import { databaseEngine } from '../database-runtime.js'
 import { createRuntimeRepositories } from '../runtime-repositories.js'
@@ -49,6 +50,10 @@ const unrelatedQueries = [
 
 const runtime = createRuntimeRepositories(databaseEngine)
 const semanticRetriever = new SemanticKnowledgeRetriever(undefined, () => runtime.knowledge.listEmbeddedKnowledge())
+const hybridRetriever = new HybridKnowledgeRetriever(
+  (query, limit) => searchKnowledge(runtime.knowledge, query, limit),
+  semanticRetriever,
+)
 
 try {
   const supportResults = []
@@ -56,6 +61,7 @@ try {
   for (const testCase of supportCases) {
     const semanticMatches = await semanticRetriever.search(testCase.query)
     const keywordMatches = await searchKnowledge(runtime.knowledge, testCase.query)
+    const hybridMatches = await hybridRetriever.retrieve(testCase.query)
     supportResults.push({
       ...testCase,
       semanticTop: semanticMatches[0]?.title ?? null,
@@ -63,17 +69,20 @@ try {
       semanticPassed: semanticMatches[0]?.title === testCase.expected,
       keywordTop: keywordMatches[0]?.title ?? null,
       keywordPassed: keywordMatches[0]?.title === testCase.expected,
+      hybridTop: hybridMatches[0]?.title ?? null,
+      hybridScore: Number((hybridMatches[0]?.score ?? 0).toFixed(4)),
+      hybridPassed: hybridMatches[0]?.title === testCase.expected,
     })
   }
 
   const unrelatedResults = []
   for (const query of unrelatedQueries) {
-    const matches = await semanticRetriever.search(query)
+    const matches = await hybridRetriever.retrieve(query)
     unrelatedResults.push({
       query,
       rejected: matches.length === 0,
       topMatch: matches[0]?.title ?? null,
-      topScore: Number((matches[0]?.similarity ?? 0).toFixed(4)),
+      topScore: Number((matches[0]?.score ?? 0).toFixed(4)),
     })
   }
 
@@ -81,6 +90,7 @@ try {
     threshold: defaultSemanticThreshold,
     semanticPassed: supportResults.filter((result) => result.semanticPassed).length,
     keywordPassed: supportResults.filter((result) => result.keywordPassed).length,
+    hybridPassed: supportResults.filter((result) => result.hybridPassed).length,
     supportTotal: supportResults.length,
     unrelatedRejected: unrelatedResults.filter((result) => result.rejected).length,
     unrelatedTotal: unrelatedResults.length,
@@ -88,6 +98,6 @@ try {
     unrelatedResults,
   }, null, 2))
 } finally {
-  await semanticRetriever.dispose()
+  await hybridRetriever.dispose()
   await runtime.close()
 }

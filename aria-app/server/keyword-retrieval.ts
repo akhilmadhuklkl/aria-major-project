@@ -5,19 +5,34 @@ type KnowledgeListRepository = {
 }
 
 const ignoredTerms = new Set([
-  'the', 'and', 'for', 'you', 'your', 'how', 'long', 'does', 'take', 'after', 'before', 'with',
-  'from', 'this', 'that', 'can', 'what', 'when', 'where', 'why',
+  'a', 'about', 'after', 'an', 'and', 'are', 'as', 'at', 'be', 'before', 'by', 'can', 'could',
+  'did', 'do', 'does', 'for', 'from', 'have', 'has', 'how', 'i', 'in', 'is', 'it', 'long', 'me',
+  'my', 'not', 'of', 'on', 'or', 'please', 'should', 'take', 'tell', 'that', 'the', 'this',
+  'to', 'we', 'what', 'when', 'where', 'why', 'will', 'with', 'would', 'you', 'your',
 ])
+
+export type KeywordKnowledgeMatch = KnowledgeDocument & {
+  score?: number
+  keywordCoverage?: number
+  matchedTerms?: number
+  queryTerms?: number
+}
+
+export function tokenizeKnowledgeQuery(message: string) {
+  return [...new Set(message
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((term) => term.length > 2 && !ignoredTerms.has(term)))]
+}
 
 export async function searchKnowledge(
   repository: KnowledgeListRepository,
   message: string,
   limit = 3,
 ) {
-  const terms = message
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((term) => term.length > 2 && !ignoredTerms.has(term))
+  const terms = tokenizeKnowledgeQuery(message)
+  if (terms.length === 0) return []
+
   const rows = await repository.listKnowledge()
 
   const scoredRows = rows
@@ -25,19 +40,39 @@ export async function searchKnowledge(
       const title = row.title.toLowerCase()
       const category = row.category.toLowerCase()
       const content = row.content.toLowerCase()
+      let matchedTerms = 0
       const score = terms.reduce((total, term) => {
-        if (title.includes(term)) return total + 4
-        if (category.includes(term)) return total + 2
-        if (content.includes(term)) return total + 1
+        if (title.includes(term)) {
+          matchedTerms += 1
+          return total + 4
+        }
+        if (category.includes(term)) {
+          matchedTerms += 1
+          return total + 2
+        }
+        if (content.includes(term)) {
+          matchedTerms += 1
+          return total + 1
+        }
         return total
       }, 0)
-      return { ...row, score }
+      return {
+        ...row,
+        score,
+        keywordCoverage: matchedTerms / terms.length,
+        matchedTerms,
+        queryTerms: terms.length,
+      }
     })
     .filter((row) => row.score > 0)
-    .sort((first, second) => second.score - first.score || second.uses - first.uses)
+    .sort((first, second) => (
+      second.score - first.score
+      || second.keywordCoverage - first.keywordCoverage
+      || second.uses - first.uses
+    ))
 
   const strongestScore = scoredRows[0]?.score ?? 0
   const strongMatchThreshold = Math.max(2, Math.ceil(strongestScore * 0.5))
   const strongMatches = scoredRows.filter((row) => row.score >= strongMatchThreshold)
-  return (strongMatches.length > 0 ? strongMatches : scoredRows).slice(0, limit)
+  return (strongMatches.length > 0 ? strongMatches : scoredRows).slice(0, limit) as KeywordKnowledgeMatch[]
 }
