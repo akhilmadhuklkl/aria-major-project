@@ -355,7 +355,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .customer-composer input { height: 41px; min-width: 0; padding: 0 12px; border: 1px solid #cfded9; border-radius: 6px; outline-color: var(--teal); background: #fbfdfc; color: var(--ink); font-size: 11px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .75); }
 .customer-composer input:focus { background: white; border-color: #8ec7bb; }
 .customer-context { border: 1px solid #d9e5e1; border-radius: 8px; background: white; box-shadow: 0 14px 36px rgba(24, 61, 54, 0.09); overflow: hidden; }
-.workspace-customer-context { min-height: 132px; max-height: 180px; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #b8cbc6 #f2f7f5; }
+.workspace-customer-context { flex: 0 1 clamp(168px, 24vh, 220px); min-height: 168px; max-height: 220px; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #b8cbc6 #f2f7f5; }
 .workspace-customer-context::-webkit-scrollbar { width: 7px; }
 .workspace-customer-context::-webkit-scrollbar-thumb { border-radius: 4px; background: #b8cbc6; }
 .workspace-customer-context::-webkit-scrollbar-track { background: #f2f7f5; }
