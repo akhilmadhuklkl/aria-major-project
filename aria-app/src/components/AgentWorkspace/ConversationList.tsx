@@ -17,7 +17,11 @@ export interface ConversationListProps {
 
 export function ConversationList({ selected, conversations, onSelect, searchQuery, conversationFilters, onConversationFiltersChange, onLoadMore, conversationHasMore, conversationLoading, queueCounts }: ConversationListProps) {
   const [showNewNotice, setShowNewNotice] = useState(false)
-  const visibleConversations = conversations
+  const visibleConversations = conversationFilters.sortBy === 'customer'
+    ? [...conversations].sort((first, second) => first.customer.localeCompare(second.customer))
+    : conversationFilters.sortBy === 'priority'
+      ? [...conversations].sort((first, second) => (first.priority === 'High' ? 0 : 1) - (second.priority === 'High' ? 0 : 1) || first.customer.localeCompare(second.customer))
+      : conversations
 
   return (
     <div className="queue-panel">
