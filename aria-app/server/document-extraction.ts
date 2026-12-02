@@ -2,18 +2,20 @@ import { PDFParse } from 'pdf-parse'
 import mammoth from 'mammoth'
 
 export type SupportedDocumentType = 'pdf' | 'docx' | 'txt' | 'csv'
+export const MAX_DOCUMENT_UPLOAD_BYTES = 10 * 1024 * 1024
 
 export function getDocumentType(filename: string, mimeType = ''): SupportedDocumentType | null {
   const extension = filename.toLowerCase().split('.').pop()
-  if (extension === 'pdf' || mimeType === 'application/pdf') return 'pdf'
-  if (extension === 'docx' || mimeType.includes('wordprocessingml.document')) return 'docx'
-  if (extension === 'txt' || mimeType.startsWith('text/plain')) return 'txt'
-  if (extension === 'csv' || mimeType.includes('csv')) return 'csv'
+  const normalizedMimeType = mimeType.toLowerCase()
+  if (extension === 'pdf' || normalizedMimeType === 'application/pdf') return 'pdf'
+  if (extension === 'docx' || normalizedMimeType.includes('wordprocessingml.document')) return 'docx'
+  if (extension === 'txt' || normalizedMimeType.startsWith('text/plain')) return 'txt'
+  if (extension === 'csv' || normalizedMimeType.includes('csv')) return 'csv'
   return null
 }
 
 export async function extractDocumentText(buffer: Buffer, type: SupportedDocumentType) {
-  if (type === 'txt' || type === 'csv') return buffer.toString('utf8').replace(/\r\n/g, '\n').trim()
+  if (type === 'txt' || type === 'csv') return buffer.toString('utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim()
   if (type === 'docx') {
     const result = await mammoth.extractRawText({ buffer })
     return result.value.trim()

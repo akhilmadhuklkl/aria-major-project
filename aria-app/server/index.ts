@@ -16,7 +16,7 @@ import {
   getBearerToken,
   validateCredentials,
 } from './auth.js'
-import { extractDocumentText, getDocumentType } from './document-extraction.js'
+import { extractDocumentText, getDocumentType, MAX_DOCUMENT_UPLOAD_BYTES } from './document-extraction.js'
 import {
   createContentHash,
   createKnowledgeEmbeddingText,
@@ -76,8 +76,21 @@ const chatLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders:
 const channelWebhookLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'too many channel messages; try again later' } })
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 },
+  limits: { fileSize: MAX_DOCUMENT_UPLOAD_BYTES },
 })
+const uploadKnowledgeFile: express.RequestHandler = (request, response, next) => {
+  upload.single('file')(request, response, (error: unknown) => {
+    if (!error) {
+      next()
+      return
+    }
+    if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+      response.status(413).json({ error: 'file is too large; the maximum upload size is 10 MB' })
+      return
+    }
+    response.status(400).json({ error: 'the uploaded file could not be read' })
+  })
+}
 const port = Number(process.env.PORT ?? 8787)
 const mastraModel = process.env.MASTRA_MODEL ?? 'google/gemini-2.5-flash'
 const hasRemoteMastraAgent = Boolean(process.env.MASTRA_AGENT_URL?.trim())
@@ -997,7 +1010,7 @@ app.post('/api/knowledge', roleGuard('admin', 'support_agent'), async (request, 
   }
 })
 
-app.post('/api/knowledge/upload', roleGuard('admin', 'support_agent'), upload.single('file'), async (request, response) => {
+app.post('/api/knowledge/upload', roleGuard('admin', 'support_agent'), uploadKnowledgeFile, async (request, response) => {
   if (!request.file) {
     response.status(400).json({ error: 'a PDF, DOCX, TXT, or CSV file is required' })
     return

@@ -2,6 +2,8 @@ import type { AgentThreadMessage, Conversation, KnowledgeItem, QualityTrendData,
 import { Inbox, MessageCircle, BookOpen, BarChart3 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
+export const MAX_KNOWLEDGE_UPLOAD_BYTES = 10 * 1024 * 1024
+
 export const conversations: Conversation[] = [
   { id: 1, customer: 'Maya Chen', initials: 'MC', subject: 'Refund status', orderNumber: 'AR-20491', preview: 'The refund still has not appeared...', time: '2m', priority: 'High', unread: true, status: 'Open', assignedTo: 'Akhil', tags: ['refund', 'priority'] },
   { id: 2, customer: 'Noah Williams', initials: 'NW', subject: 'Reset password', orderNumber: 'AR-20518', preview: 'I am locked out of my account.', time: '8m', priority: 'Normal', unread: true, status: 'Open', assignedTo: 'Akhil', tags: ['account'] },

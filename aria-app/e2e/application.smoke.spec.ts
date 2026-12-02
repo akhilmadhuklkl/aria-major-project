@@ -284,6 +284,7 @@ test.describe('ARIA application smoke coverage', () => {
 
     const row = page.locator('tr').filter({ hasText: title })
     await expect(row).toBeVisible()
+    await expect(row.getByText('Source: browser-smoke.txt')).toBeVisible()
     await row.getByRole('button', { name: `Delete ${title}` }).click()
     await expect(row).toHaveCount(0)
   })

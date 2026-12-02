@@ -149,7 +149,7 @@ export function KnowledgeTable({ items, onDelete, onArchive, onUpdate, onGetVers
                     onChange={(event) => item.id && toggleSelected(item.id, event.target.checked)}
                   />
                 </td>
-                <td><div className="doc-name"><FileText size={17} /><span><strong>{item.title}</strong><small>Grounding source for ARIA retrieval</small></span></div></td>
+                <td><div className="doc-name"><FileText size={17} /><span><strong>{item.title}</strong><small>{item.sourceFilename ? `Source: ${item.sourceFilename}` : 'Grounding source for ARIA retrieval'}</small></span></div></td>
                 <td>{item.category}</td>
                 <td><span className={`status-tag ${item.status.toLowerCase()}`}><i /> {item.status}</span></td>
                 <td>{item.uses}</td>
@@ -190,6 +190,7 @@ export function KnowledgeTable({ items, onDelete, onArchive, onUpdate, onGetVers
                 <tr key={`${item.title}-details`}>
                   <td className="knowledge-detail-row" colSpan={7}>
                     <strong>{item.title}</strong>
+                    {item.sourceFilename && <span className="knowledge-source-file">Uploaded file: {item.sourceFilename}</span>}
                     {editingId === item.id && editDraft ? (
                       <div className="knowledge-edit-form">
                         <input value={editDraft.title} onChange={(event) => setEditDraft({ ...editDraft, title: event.target.value })} aria-label="Edit document title" />

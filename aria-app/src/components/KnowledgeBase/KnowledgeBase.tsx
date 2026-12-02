@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { BookOpenCheck, Plus, Search, ShieldCheck, Upload, X } from 'lucide-react'
 import type { GraphNode, GraphRelationship, KnowledgeItem, KnowledgeVersion, NewKnowledgeItem } from '../../types'
 import { api } from '../../api'
+import { MAX_KNOWLEDGE_UPLOAD_BYTES } from '../../constants'
 import { KnowledgeGraphCanvas } from './KnowledgeGraphCanvas'
 import { KnowledgeTable } from './KnowledgeTable'
 import { KnowledgeSummary } from './KnowledgeSummary'
@@ -105,6 +106,28 @@ export function KnowledgeBase({ query, setQuery, items, onAdd, onUpload, onDelet
     } finally {
       setUploading(false)
     }
+  }
+
+  function handleUploadFile(file: File | undefined, input: HTMLInputElement) {
+    setError('')
+    if (!file) {
+      setUploadFile(undefined)
+      return
+    }
+    const supported = ['.pdf', '.docx', '.txt', '.csv'].some((extension) => file.name.toLowerCase().endsWith(extension))
+    if (!supported) {
+      setUploadFile(undefined)
+      input.value = ''
+      setError('Unsupported file type. Choose a PDF, DOCX, TXT, or CSV document.')
+      return
+    }
+    if (file.size > MAX_KNOWLEDGE_UPLOAD_BYTES) {
+      setUploadFile(undefined)
+      input.value = ''
+      setError('The selected file is too large. The maximum upload size is 10 MB.')
+      return
+    }
+    setUploadFile(file)
   }
 
   async function createGraphNode(event: FormEvent<HTMLFormElement>) {
@@ -227,7 +250,7 @@ export function KnowledgeBase({ query, setQuery, items, onAdd, onUpload, onDelet
         <form className="knowledge-form upload-form" onSubmit={submitUpload}>
           <label>
             <span>Document file</span>
-            <input aria-label="Knowledge document file" type="file" accept=".pdf,.docx,.txt,.csv,application/pdf,text/plain,text/csv" required onChange={(event) => setUploadFile(event.target.files?.[0])} />
+            <input aria-label="Knowledge document file" type="file" accept=".pdf,.docx,.txt,.csv,application/pdf,text/plain,text/csv" required onChange={(event) => handleUploadFile(event.target.files?.[0], event.currentTarget)} />
           </label>
           <label>
             <span>Title (optional)</span>
