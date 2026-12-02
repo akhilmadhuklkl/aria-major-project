@@ -54,6 +54,7 @@ flowchart LR
 | POST | `/agent-actions` | Stores agent accept, edit, or reject actions as quality feedback. | Agent Workspace |
 | GET | `/knowledge` | Lists support knowledge records. | Knowledge Base, retrieval |
 | POST | `/knowledge` | Adds a new support knowledge record. | Knowledge Base |
+| POST | `/knowledge/upload` | Extracts, embeds, and indexes a PDF, DOCX, TXT, or CSV document. | Knowledge Base |
 | GET | `/analytics/summary` | Returns persisted learning and support metrics. | Analytics Dashboard |
 | GET | `/knowledge-graph` | Returns typed ontology nodes and relationships. | Knowledge Graph Explorer |
 | POST | `/knowledge-graph/nodes` | Adds an ontology node for an administrator or support agent. | Knowledge Graph Explorer |
@@ -518,6 +519,26 @@ npm run index:knowledge
 ```
 
 This refreshes semantic embeddings for retrieval.
+
+## POST /knowledge/upload
+
+Uploads a PDF, DOCX, TXT, or CSV file and indexes it immediately for semantic retrieval.
+
+The request uses `multipart/form-data`:
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `file` | Yes | Document file. Maximum size is 10 MB. |
+| `title` | No | Display title. Defaults to the filename without its extension. |
+| `category` | No | Knowledge category. Defaults to `FAQ`. |
+
+Example:
+
+```powershell
+curl -F "file=@refund-policy.txt" -F "category=Policy" http://localhost:8787/api/knowledge/upload
+```
+
+The endpoint extracts text in memory, creates a local MiniLM embedding, and persists the document, source filename, version, and embedding in one repository operation. Successful responses return `201 Created` with `indexed: true`. Unsupported formats return `415`, unreadable files return `422`, oversized files return `413`, and duplicate titles return `409`.
 
 ## GET /analytics/summary
 

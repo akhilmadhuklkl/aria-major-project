@@ -10,6 +10,7 @@ ARIA is a React, Express, SQLite, Mastra-ready support assistant prototype. It d
 - Agent Workspace for reviewing, editing, accepting, regenerating, and rejecting AI suggestions.
 - Customer Chat connected to the backend API.
 - Knowledge Base for indexed support policies, FAQs, and procedures.
+- Knowledge document upload and automatic indexing for PDF, DOCX, TXT, and CSV files.
 - Analytics dashboard with response quality, learning signals, source quality, and topic metrics.
 - Help and Settings modals for demo guidance and system status.
 - Single light-mode dashboard interface for a consistent final demo experience.
@@ -152,6 +153,24 @@ npm run evaluate:retrieval
 ```
 
 The evaluator tests paraphrased support questions and unrelated questions. Semantic retrieval is the primary retrieval method. Keyword retrieval remains as a fallback if the embedding runtime is unavailable.
+
+## Knowledge Document Upload
+
+The Knowledge Base supports document upload from the UI and the `POST /api/knowledge/upload` endpoint.
+
+- Supported formats: PDF, DOCX, TXT, and CSV.
+- Maximum upload size: 10 MB.
+- Text is extracted in memory, normalized, and embedded with the local MiniLM model.
+- The document and its embedding are stored together, so a successful upload is immediately eligible for semantic retrieval.
+- The original filename is retained for traceability, version history, notifications, and audit records.
+- Empty or unreadable documents are rejected before they enter the knowledge base.
+
+The upload path is:
+
+```text
+Choose file -> validate format and size -> extract text -> generate embedding
+           -> persist document + embedding -> show Indexed status -> use in retrieval
+```
 
 ## Feedback Adaptation
 

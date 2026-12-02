@@ -93,6 +93,7 @@ export interface KnowledgeItem {
   title: string
   category: string
   content?: string
+  sourceFilename?: string | null
   updated: string
   status: 'Indexed' | 'Review'
   uses: number

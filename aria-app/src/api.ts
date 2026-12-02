@@ -291,6 +291,7 @@ export const api = {
       title: string
       category: string
       content: string
+      sourceFilename?: string | null
       status: string
       uses: number
       updatedAt: string
@@ -301,6 +302,7 @@ export const api = {
       title: row.title,
       category: row.category,
       content: row.content,
+      sourceFilename: row.sourceFilename,
       status: row.status === 'review' ? 'Review' : 'Indexed',
       uses: row.uses,
       updated: new Date(row.updatedAt).toLocaleDateString(),
@@ -313,6 +315,7 @@ export const api = {
       title: string
       category: string
       content: string
+      sourceFilename?: string | null
       status: string
       uses: number
       updatedAt: string
@@ -323,6 +326,7 @@ export const api = {
       title: row.title,
       category: row.category,
       content: row.content,
+      sourceFilename: row.sourceFilename,
       status: row.status === 'review' ? 'Review' : 'Indexed',
       uses: row.uses,
       updated: new Date(row.updatedAt).toLocaleDateString(),
@@ -335,6 +339,7 @@ export const api = {
       title: string
       category: string
       content: string
+      sourceFilename?: string | null
       status: string
       uses: number
       updatedAt: string
@@ -348,6 +353,7 @@ export const api = {
       title: row.title,
       category: row.category,
       content: row.content,
+      sourceFilename: row.sourceFilename,
       status: row.status === 'review' ? 'Review' : 'Indexed',
       uses: row.uses,
       updated: new Date(row.updatedAt).toLocaleDateString(),
@@ -376,6 +382,7 @@ export const api = {
       title: string
       category: string
       content: string
+      sourceFilename?: string | null
       status: string
       uses: number
       updatedAt: string
@@ -385,6 +392,7 @@ export const api = {
       title: row.title,
       category: row.category,
       content: row.content,
+      sourceFilename: row.sourceFilename,
       status: row.status === 'review' ? 'Review' : 'Indexed',
       uses: row.uses,
       updated: new Date(row.updatedAt).toLocaleDateString(),
