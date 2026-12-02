@@ -555,6 +555,11 @@ tbody tr:last-child td { border-bottom: 0; }
   .workspace-grid { height: auto; max-height: none; grid-template-columns: 210px 1fr; }
   .ai-panel { grid-column: 1 / -1; border-top: 1px solid var(--line); }
   .analytics-grid, .learning-grid, .insight-row { grid-template-columns: 1fr; }
+  .knowledge-graph-layout { grid-template-columns: 1fr; }
+  .graph-canvas { overflow-x: auto; scrollbar-width: thin; scrollbar-color: #b8cbc6 #f2f7f5; }
+  .graph-canvas::-webkit-scrollbar { height: 7px; }
+  .graph-canvas::-webkit-scrollbar-thumb { border-radius: 4px; background: #b8cbc6; }
+  .graph-canvas::-webkit-scrollbar-track { background: #f2f7f5; }
   .metric-strip { grid-template-columns: 1fr 1fr; }
   .page-intro { align-items: flex-start; flex-wrap: wrap; row-gap: 10px; }
   .analytics-title, .knowledge-title { flex: 1 1 100%; margin-right: 0; }
