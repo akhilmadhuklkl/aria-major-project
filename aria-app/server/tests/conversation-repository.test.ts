@@ -137,6 +137,34 @@ test('conversation pages search metadata, paginate, and retain global queue coun
   }
 })
 
+test('conversation pages filter assignment, status, priority, and tags with stable sorting', () => {
+  db.exec('BEGIN')
+  try {
+    const marker = crypto.randomUUID()
+    const create = (input: { assignedTo: string | null; status: 'open' | 'pending'; priority: 'high' | 'normal'; tags: string[]; customer: string }) => sqliteConversationRepository.createConversation({
+      customerName: `${marker}-${input.customer}`, subject: marker, status: input.status, priority: input.priority,
+      topic: 'General', assignedTo: input.assignedTo, tags: input.tags, escalated: false,
+      createdAt: '2026-02-01T00:00:00.000Z', updatedAt: '2026-02-01T00:00:00.000Z',
+    })
+    create({ assignedTo: 'Agent A', status: 'pending', priority: 'high', tags: ['refund'], customer: 'Zed' })
+    create({ assignedTo: 'Agent A', status: 'open', priority: 'normal', tags: ['refund'], customer: 'Amy' })
+    create({ assignedTo: null, status: 'pending', priority: 'high', tags: ['delivery'], customer: 'Una' })
+
+    const assigned = sqliteConversationRepository.listConversationPage(10, 0, marker, {
+      assignedTo: 'Agent A', status: 'pending', priority: 'high', tag: 'refund', sortBy: 'customer',
+    })
+    assert.equal(assigned.total, 1)
+    assert.equal(assigned.items[0].assignedTo, 'Agent A')
+    assert.deepEqual(assigned.items[0].tags, ['refund'])
+
+    const unassigned = sqliteConversationRepository.listConversationPage(10, 0, marker, { assignedTo: null, sortBy: 'priority' })
+    assert.equal(unassigned.total, 1)
+    assert.equal(unassigned.items[0].assignedTo, null)
+  } finally {
+    db.exec('ROLLBACK')
+  }
+})
+
 test('latest assistant lookup is conversation-scoped and ignores newer customer messages', () => {
   db.exec('BEGIN')
   try {

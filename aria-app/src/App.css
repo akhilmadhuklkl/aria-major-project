@@ -229,8 +229,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .queue-tabs button { height: 100%; padding: 0 1px 8px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-size: 11px; font-weight: 650; }
 .queue-tabs button.active { border-color: var(--teal); color: var(--teal-dark); }
 .queue-tabs b { margin-left: 3px; font-size: 9px; }
-.queue-filters { display: flex; align-items: center; gap: 6px; padding: 8px 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
-.queue-filters select { min-width: 0; flex: 1; height: 28px; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); font-size: 9px; background: white; }
+.queue-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.queue-filters select, .queue-filters input { min-width: 0; flex: 1 1 68px; height: 28px; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); font-size: 9px; background: white; }
+.queue-filters input { padding: 0 7px; outline-color: var(--teal); }
 .conversation-list { min-height: 0; flex: 1 1 auto; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #b8cbc6 #f2f7f5; }
 .conversation-list::-webkit-scrollbar, .chat-history::-webkit-scrollbar, .ai-panel::-webkit-scrollbar { width: 7px; }
 .conversation-list::-webkit-scrollbar-thumb, .chat-history::-webkit-scrollbar-thumb, .ai-panel::-webkit-scrollbar-thumb { border-radius: 4px; background: #b8cbc6; }
@@ -587,6 +588,8 @@ tbody tr:last-child td { border-bottom: 0; }
   .main-content { padding: 7px 8px 7px 7px; }
   .workspace-grid { width: 100%; max-width: none; min-width: 0; grid-template-columns: minmax(0, 1fr); }
   .queue-panel { max-height: 300px; overflow: hidden; border-right: 0; border-bottom: 1px solid var(--line); }
+  .queue-filters svg { flex: 0 0 14px; }
+  .queue-filters select, .queue-filters input { flex-basis: calc(50% - 20px); }
   .conversation-list { max-height: 198px; overflow-y: auto; }
   .chat-panel, .ai-panel { max-width: 100%; overflow-x: hidden; }
   .chat-panel { border-right: 0; min-height: 620px; }

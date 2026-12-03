@@ -74,6 +74,14 @@ export interface ConversationQueueCounts {
   attention: number
 }
 
+export type ConversationListFilters = {
+  queue: 'mine' | 'unassigned'
+  status: 'all' | 'open' | 'pending' | 'resolved'
+  priority: 'all' | 'low' | 'normal' | 'high'
+  tag: string
+  sortBy: 'recent' | 'priority' | 'customer'
+}
+
 export interface CustomerContext {
   customer: string
   totalConversations: number

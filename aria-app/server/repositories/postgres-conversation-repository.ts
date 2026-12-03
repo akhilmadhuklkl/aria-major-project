@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg'
-import type { AsyncConversationRepository, ConversationRecord, MessageRecord } from './conversation-repository.js'
+import type { AsyncConversationRepository, ConversationPageFilters, ConversationRecord, MessageRecord } from './conversation-repository.js'
 
 type ConversationRow = Omit<ConversationRecord, 'id' | 'createdAt' | 'updatedAt'> & {
   id: string | number; createdAt: Date | string; updatedAt: Date | string
@@ -19,9 +19,8 @@ export function createPostgresConversationRepository(client: Pick<Pool | PoolCli
       const result = await client.query<ConversationRow>(`SELECT ${columns} FROM conversations ORDER BY updated_at DESC`)
       return result.rows.map(mapConversation)
     },
-    async listConversationPage(limit, offset, search) {
-      const clause = search ? ' WHERE customer_name ILIKE $1 OR subject ILIKE $2 OR tags::text ILIKE $3' : ''
-      const args = search ? [`%${search}%`, `%${search}%`, `%${search}%`] : []
+    async listConversationPage(limit, offset, search, filters = {}) {
+      const { clause, args } = buildConversationFilter(filters, search)
       const total = await client.query<{ count: string }>(`SELECT COUNT(*) AS count FROM conversations${clause}`, args)
       const queues = await client.query<{ mine: string; unassigned: string; attention: string }>(`
         SELECT COUNT(*) FILTER (WHERE assigned_to IS NOT NULL AND assigned_to != '') AS mine,
@@ -29,7 +28,7 @@ export function createPostgresConversationRepository(client: Pick<Pool | PoolCli
           COUNT(*) FILTER (WHERE status IN ('open', 'pending') OR escalated) AS attention
         FROM conversations
       `)
-      const items = await client.query<ConversationRow>(`SELECT ${columns} FROM conversations${clause} ORDER BY updated_at DESC LIMIT $${args.length + 1} OFFSET $${args.length + 2}`, [...args, limit, offset])
+      const items = await client.query<ConversationRow>(`SELECT ${columns} FROM conversations${clause} ORDER BY ${conversationOrderBy(filters.sortBy)} LIMIT $${args.length + 1} OFFSET $${args.length + 2}`, [...args, limit, offset])
       const queue = queues.rows[0]
       return { items: items.rows.map(mapConversation), total: Number(total.rows[0].count), queueCounts: { mine: Number(queue.mine), unassigned: Number(queue.unassigned), attention: Number(queue.attention) } }
     },
@@ -115,4 +114,30 @@ export function createPostgresConversationRepository(client: Pick<Pool | PoolCli
         history: history.rows.map((row) => ({ ...mapConversation(row), lastMessage: row.lastMessage })) }
     },
   }
+}
+
+function buildConversationFilter(filters: ConversationPageFilters, search: string) {
+  const conditions: string[] = []
+  const args: unknown[] = []
+  const parameter = (value: unknown) => {
+    args.push(value)
+    return `$${args.length}`
+  }
+  if (search) {
+    const value = `%${search}%`
+    conditions.push(`(customer_name ILIKE ${parameter(value)} OR subject ILIKE ${parameter(value)} OR tags::text ILIKE ${parameter(value)})`)
+  }
+  if (filters.assignment === 'assigned') conditions.push("(assigned_to IS NOT NULL AND assigned_to != '')")
+  else if (filters.assignment === 'unassigned' || filters.assignedTo === null) conditions.push("(assigned_to IS NULL OR assigned_to = '')")
+  else if (filters.assignedTo) conditions.push(`assigned_to = ${parameter(filters.assignedTo)}`)
+  if (filters.status) conditions.push(`status = ${parameter(filters.status)}`)
+  if (filters.priority) conditions.push(`priority = ${parameter(filters.priority)}`)
+  if (filters.tag) conditions.push(`tags @> ${parameter(JSON.stringify([filters.tag]))}::jsonb`)
+  return { clause: conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '', args }
+}
+
+function conversationOrderBy(sortBy: ConversationPageFilters['sortBy']) {
+  if (sortBy === 'priority') return "CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END, updated_at DESC"
+  if (sortBy === 'customer') return 'customer_name ASC, updated_at DESC'
+  return 'updated_at DESC'
 }

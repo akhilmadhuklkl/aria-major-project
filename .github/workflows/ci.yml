@@ -2,9 +2,11 @@ name: ARIA CI
 
 on:
   push:
-    branches: [main, master]
+    branches: ['**']
   pull_request:
     branches: [main, master]
+    types: [opened, reopened, synchronize, ready_for_review]
+  workflow_dispatch:
 
 defaults:
   run:

@@ -37,7 +37,7 @@ import { errorMessage, logEvent } from './observability.js'
 import type { NewAuditLog } from './repositories/audit-repository.js'
 import type { AsyncKnowledgeRepository } from './repositories/knowledge-repository.js'
 import type { AsyncNotificationRepository } from './repositories/notification-repository.js'
-import type { ConversationPriority, ConversationStatus, MessageRecord } from './repositories/conversation-repository.js'
+import type { ConversationPageFilters, ConversationPriority, ConversationStatus, MessageRecord } from './repositories/conversation-repository.js'
 
 const runtimeRepositories = createRuntimeRepositories(databaseEngine)
 const systemRepository = runtimeRepositories.system
@@ -810,10 +810,37 @@ app.get('/api/conversations/page', async (request, response) => {
   const limit = Math.min(Math.max(Number(request.query.limit ?? 50) || 50, 1), 100)
   const offset = Math.max(Number(request.query.offset ?? 0) || 0, 0)
   const search = String(request.query.q ?? '').trim()
-  const { items, total, queueCounts } = await conversationRepository.listConversationPage(limit, offset, search)
+  const filters = parseConversationPageFilters(request.query)
+  if ('error' in filters) {
+    response.status(400).json({ error: filters.error })
+    return
+  }
+  const { items, total, queueCounts } = await conversationRepository.listConversationPage(limit, offset, search, filters)
   const rows = items.map(({ customerName, ...item }) => ({ ...item, customer: customerName }))
   response.json({ items: rows, total, limit, offset, search, hasMore: offset + rows.length < total, queueCounts })
 })
+
+function parseConversationPageFilters(query: express.Request['query']): ConversationPageFilters | { error: string } {
+  const queueQuery = typeof query.queue === 'string' ? query.queue.toLowerCase() : undefined
+  const assignedToQuery = typeof query.assignedTo === 'string' ? query.assignedTo.trim() : undefined
+  const statusQuery = typeof query.status === 'string' ? query.status.toLowerCase() : undefined
+  const priorityQuery = typeof query.priority === 'string' ? query.priority.toLowerCase() : undefined
+  const sortQuery = typeof query.sort === 'string' ? query.sort.toLowerCase() : undefined
+  const tag = typeof query.tag === 'string' ? query.tag.trim().slice(0, 40) : undefined
+  const filters: ConversationPageFilters = {
+    assignment: queueQuery === 'mine' ? 'assigned' : queueQuery === 'unassigned' ? 'unassigned' : undefined,
+    assignedTo: assignedToQuery === 'unassigned' ? null : assignedToQuery || undefined,
+    status: statusQuery as ConversationStatus | undefined,
+    priority: priorityQuery as ConversationPriority | undefined,
+    tag: tag || undefined,
+    sortBy: sortQuery as ConversationPageFilters['sortBy'] | undefined,
+  }
+  if (queueQuery && !['all', 'mine', 'unassigned'].includes(queueQuery)) return { error: 'invalid conversation queue filter' }
+  if (filters.status && !['open', 'pending', 'resolved'].includes(filters.status)) return { error: 'invalid conversation status filter' }
+  if (filters.priority && !['low', 'normal', 'high'].includes(filters.priority)) return { error: 'invalid conversation priority filter' }
+  if (filters.sortBy && !['recent', 'priority', 'customer'].includes(filters.sortBy)) return { error: 'invalid conversation sort filter' }
+  return filters
+}
 
 app.patch('/api/conversations/:id', roleGuard('admin', 'support_agent'), async (request, response) => {
   const id = Number(request.params.id)
