@@ -104,3 +104,35 @@ test('analytics repository preserves cutoff boundaries, grouping, and assistant 
     assert.equal(repository.getAnalyticsMetrics(since, 0.8).highConfidenceCount.count, 0)
   } finally { db.close() }
 })
+
+test('agent performance aggregates assigned workload and response signals', () => {
+  const db = new DatabaseSync(':memory:')
+  db.exec(`
+    CREATE TABLE conversations (id INTEGER PRIMARY KEY, assigned_to TEXT, status TEXT, escalated INTEGER, created_at TEXT);
+    CREATE TABLE messages (id TEXT PRIMARY KEY, conversation_id INTEGER, role TEXT, latency_ms INTEGER, confidence REAL, created_at TEXT);
+    CREATE TABLE feedback (id TEXT PRIMARY KEY, conversation_id INTEGER, feedback_type TEXT, created_at TEXT);
+  `)
+  try {
+    const since = '2026-01-08T00:00:00.000Z'
+    db.prepare('INSERT INTO conversations VALUES (?, ?, ?, ?, ?)').run(1, 'Agent A', 'open', 1, since)
+    db.prepare('INSERT INTO conversations VALUES (?, ?, ?, ?, ?)').run(2, 'Agent A', 'pending', 0, '2026-01-09T00:00:00.000Z')
+    db.prepare('INSERT INTO conversations VALUES (?, ?, ?, ?, ?)').run(3, 'Agent B', 'resolved', 0, '2026-01-01T00:00:00.000Z')
+    db.prepare('INSERT INTO conversations VALUES (?, ?, ?, ?, ?)').run(4, 'Agent A', 'resolved', 0, '2026-01-01T00:00:00.000Z')
+    const message = db.prepare('INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?)')
+    message.run('a-1', 1, 'assistant', 100, 0.8, since)
+    message.run('a-2', 2, 'assistant', 200, 0.6, '2026-01-09T00:00:00.000Z')
+    message.run('a-3', 1, 'customer', null, null, since)
+    message.run('a-4', 4, 'assistant', 999, 0.1, '2026-01-09T00:00:00.000Z')
+    const feedback = db.prepare('INSERT INTO feedback VALUES (?, ?, ?, ?)')
+    feedback.run('f-1', 1, 'accepted', since)
+    feedback.run('f-2', 2, 'edited', '2026-01-09T00:00:00.000Z')
+    feedback.run('f-3', 4, 'accepted', '2026-01-09T00:00:00.000Z')
+
+    const rows = createSqliteAnalyticsRepository(db).getAgentPerformance(since)
+    assert.deepEqual(rows, [{
+      agent: 'Agent A', conversations: 2, openConversations: 2, assistantResponses: 2,
+      escalations: 1, averageLatencyMs: 150, averageConfidence: 0.7,
+      feedbackRecords: 2, acceptanceRate: 50,
+    }])
+  } finally { db.close() }
+})

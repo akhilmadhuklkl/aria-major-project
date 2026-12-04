@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg'
-import type { AsyncAnalyticsRepository } from './analytics-repository.js'
+import type { AgentPerformanceRow, AsyncAnalyticsRepository } from './analytics-repository.js'
 
 type CountRow = { count: string | number }
 type FeedbackStatsRow = CountRow & { averageRating: string | number; averageQuality: string | number }
@@ -74,5 +74,92 @@ export function createPostgresAnalyticsRepository(client: Pick<Pool | PoolClient
         qualityTrend: qualityTrend.rows.map((row) => ({ day: row.day, quality: toNumber(row.quality), rating: toNumber(row.rating) })),
       }
     },
+
+    async getAgentPerformance(since) {
+      const conversationDateFilter = since ? ' AND c.created_at >= $1' : ''
+      const result = await client.query<{
+        agent: string
+        conversations: string | number
+        openConversations: string | number
+        escalations: string | number
+        assistantResponses: string | number
+        latencyTotal: string | number
+        latencyCount: string | number
+        confidenceTotal: string | number
+        confidenceCount: string | number
+        feedbackRecords: string | number
+        acceptedCount: string | number
+      }>(`
+        WITH response_stats AS (
+          SELECT c.assigned_to AS agent,
+            COUNT(*)::int AS "assistantResponses",
+            COALESCE(SUM(m.latency_ms), 0)::float8 AS "latencyTotal",
+            COUNT(m.latency_ms)::int AS "latencyCount",
+            COALESCE(SUM(m.confidence), 0)::float8 AS "confidenceTotal",
+            COUNT(m.confidence)::int AS "confidenceCount"
+          FROM messages AS m
+          JOIN conversations AS c ON c.id = m.conversation_id
+          WHERE m.role = 'assistant' AND c.assigned_to IS NOT NULL AND c.assigned_to != ''${conversationDateFilter}
+          GROUP BY c.assigned_to
+        ), feedback_stats AS (
+          SELECT c.assigned_to AS agent,
+            COUNT(*)::int AS "feedbackRecords",
+            COUNT(*) FILTER (WHERE f.feedback_type = 'accepted')::int AS "acceptedCount"
+          FROM feedback AS f
+          JOIN conversations AS c ON c.id = f.conversation_id
+          WHERE c.assigned_to IS NOT NULL AND c.assigned_to != ''${conversationDateFilter}
+          GROUP BY c.assigned_to
+        )
+        SELECT c.assigned_to AS agent,
+          COUNT(*)::int AS conversations,
+          COUNT(*) FILTER (WHERE c.status IN ('open', 'pending'))::int AS "openConversations",
+          COUNT(*) FILTER (WHERE c.escalated)::int AS escalations,
+          COALESCE(r."assistantResponses", 0)::int AS "assistantResponses",
+          COALESCE(r."latencyTotal", 0)::float8 AS "latencyTotal",
+          COALESCE(r."latencyCount", 0)::int AS "latencyCount",
+          COALESCE(r."confidenceTotal", 0)::float8 AS "confidenceTotal",
+          COALESCE(r."confidenceCount", 0)::int AS "confidenceCount",
+          COALESCE(f."feedbackRecords", 0)::int AS "feedbackRecords",
+          COALESCE(f."acceptedCount", 0)::int AS "acceptedCount"
+        FROM conversations AS c
+        LEFT JOIN response_stats AS r ON r.agent = c.assigned_to
+        LEFT JOIN feedback_stats AS f ON f.agent = c.assigned_to
+        WHERE c.assigned_to IS NOT NULL AND c.assigned_to != ''${conversationDateFilter}
+        GROUP BY c.assigned_to, r."assistantResponses", r."latencyTotal", r."latencyCount",
+          r."confidenceTotal", r."confidenceCount", f."feedbackRecords", f."acceptedCount"
+        ORDER BY conversations DESC, agent ASC
+      `, since ? [since] : [])
+
+      return result.rows.map((row) => mapAgentPerformance(row))
+    },
+  }
+}
+
+function mapAgentPerformance(row: {
+  agent: string
+  conversations: string | number
+  openConversations: string | number
+  escalations: string | number
+  assistantResponses: string | number
+  latencyTotal: string | number
+  latencyCount: string | number
+  confidenceTotal: string | number
+  confidenceCount: string | number
+  feedbackRecords: string | number
+  acceptedCount: string | number
+}): AgentPerformanceRow {
+  const latencyCount = toNumber(row.latencyCount)
+  const confidenceCount = toNumber(row.confidenceCount)
+  const feedbackRecords = toNumber(row.feedbackRecords)
+  return {
+    agent: row.agent,
+    conversations: toNumber(row.conversations),
+    openConversations: toNumber(row.openConversations),
+    assistantResponses: toNumber(row.assistantResponses),
+    escalations: toNumber(row.escalations),
+    averageLatencyMs: latencyCount ? Math.round(toNumber(row.latencyTotal) / latencyCount) : 0,
+    averageConfidence: confidenceCount ? Number((toNumber(row.confidenceTotal) / confidenceCount).toFixed(3)) : 0,
+    feedbackRecords,
+    acceptanceRate: feedbackRecords ? Math.round((toNumber(row.acceptedCount) / feedbackRecords) * 100) : 0,
   }
 }

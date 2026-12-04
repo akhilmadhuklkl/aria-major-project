@@ -90,6 +90,9 @@ function createAsyncSqliteAnalyticsRepository(): AsyncAnalyticsRepository {
     async getAnalyticsMetrics(since, confidenceThreshold) {
       return repository.getAnalyticsMetrics(since, confidenceThreshold)
     },
+    async getAgentPerformance(since) {
+      return repository.getAgentPerformance(since)
+    },
   }
 }
 

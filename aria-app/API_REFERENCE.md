@@ -542,7 +542,7 @@ The endpoint extracts text in memory, creates a local MiniLM embedding, and pers
 
 ## GET /analytics/summary
 
-Returns persisted support metrics, learning-loop metrics, topic counts, and source-quality summaries.
+Returns persisted support metrics, learning-loop metrics, topic counts, source-quality summaries, and assigned-agent performance for the selected date range. Agent-performance rows are scoped to conversations created within that range; response and feedback totals are calculated only from those conversations.
 
 Example:
 
@@ -584,7 +584,20 @@ Response:
       "feedbackAdjustment": 0.0113
     }
   ],
-  "reviewSources": []
+  "reviewSources": [],
+  "agentPerformance": [
+    {
+      "agent": "Support Team",
+      "conversations": 12,
+      "openConversations": 5,
+      "assistantResponses": 18,
+      "escalations": 2,
+      "averageLatencyMs": 1482,
+      "averageConfidence": 0.91,
+      "feedbackRecords": 8,
+      "acceptanceRate": 75
+    }
+  ]
 }
 ```
 
