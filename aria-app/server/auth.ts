@@ -172,7 +172,7 @@ export function createAuthService(repository: AsyncAuthRepository): AuthService 
     requireRole(...roles) {
       return (request, response, next) => {
         const user = requestUsers.get(request)
-        if (!user || !roles.includes(user.role)) {
+        if (!hasRole(user, ...roles)) {
           response.status(403).json({ error: 'You do not have permission for this action' })
           return
         }
@@ -205,12 +205,16 @@ export function getAuthenticatedUser(request: Request) {
 export function requireRole(...roles: UserRole[]) {
   return (request: Request, response: Response, next: NextFunction) => {
     const user = getAuthenticatedUser(request)
-    if (!user || !roles.includes(user.role)) {
+    if (!hasRole(user, ...roles)) {
       response.status(403).json({ error: 'You do not have permission for this action' })
       return
     }
     next()
   }
+}
+
+export function hasRole(user: AuthUser | undefined, ...roles: UserRole[]) {
+  return Boolean(user && roles.includes(user.role))
 }
 
 export function getUserCount() {
