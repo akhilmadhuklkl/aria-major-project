@@ -58,6 +58,30 @@ test.describe('ARIA application smoke coverage', () => {
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   })
 
+  test('customer accounts open Customer Chat without loading staff data', async ({ page }) => {
+    const user = { id: 7, email: 'customer@example.com', displayName: 'Demo Customer', role: 'customer' }
+    const staffRequests: string[] = []
+    page.on('request', (request) => {
+      if (/\/api\/(conversations|knowledge|analytics\/summary|system-status)/.test(request.url())) staffRequests.push(request.url())
+    })
+    await page.route('**/api/health', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ authRequired: true, authSetupAvailable: false }) })
+    })
+    await page.route('**/api/auth/login', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user, token: 'browser-customer-token', expiresAt: new Date(Date.now() + 60_000).toISOString() }) })
+    })
+    await page.goto('/')
+    await page.getByRole('textbox', { name: 'Email address' }).fill('customer@example.com')
+    await page.getByLabel('Password').fill('customer-password-123')
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page.getByRole('heading', { name: 'Customer chat' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Agent workspace' })).not.toBeVisible()
+    await expect(page.getByRole('button', { name: 'Knowledge base' })).not.toBeVisible()
+    await expect(page.getByRole('button', { name: 'Support analytics' })).not.toBeVisible()
+    await page.waitForTimeout(250)
+    expect(staffRequests).toEqual([])
+  })
+
   test('changes the authenticated user password and ends the session', async ({ page }) => {
     const user = { id: 4, email: 'password@example.com', displayName: 'Password Admin', role: 'admin' }
     await page.route('**/api/health', async (route) => {

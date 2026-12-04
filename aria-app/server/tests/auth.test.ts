@@ -8,6 +8,7 @@ import {
   createUser,
   ensureAuthSchema,
   getUserFromToken,
+  hasRole,
   listUsers,
   revokeSession,
   validateCredentials,
@@ -35,6 +36,15 @@ test('credential validation normalizes valid input and rejects weak credentials'
   })
   assert.equal(validateCredentials({ email: 'invalid', password: 'password123' }).error, 'A valid email is required')
   assert.equal(validateCredentials({ email: 'agent@example.com', password: 'short' }).error, 'Password must contain at least 8 characters')
+})
+
+test('role checks allow only explicitly granted roles', () => {
+  const admin = { id: 1, email: 'admin@example.com', displayName: 'Admin', role: 'admin' as const }
+  const customer = { id: 2, email: 'customer@example.com', displayName: 'Customer', role: 'customer' as const }
+  assert.equal(hasRole(admin, 'admin'), true)
+  assert.equal(hasRole(admin, 'support_agent'), false)
+  assert.equal(hasRole(customer, 'admin', 'support_agent'), false)
+  assert.equal(hasRole(undefined, 'admin', 'support_agent', 'customer'), false)
 })
 
 test('users authenticate through expiring revocable sessions', () => {

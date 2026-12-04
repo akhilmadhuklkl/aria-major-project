@@ -61,6 +61,8 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true)
   const [showLogin, setShowLogin] = useState(false)
   const [language, setLanguage] = useState<Language>(() => (window.localStorage.getItem('aria.language') as Language) || 'en')
+  const isCustomer = authUser?.role === 'customer'
+  const activeView = isCustomer ? 'customer' : view
 
   function changeLanguage(next: Language) {
     setLanguage(next)
@@ -79,7 +81,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (authLoading || (authRequired && !authUser)) return
+    if (authLoading || (authRequired && !authUser) || isCustomer) return
     const requestVersion = ++graphRequestVersion.current
     void Promise.allSettled([api.getKnowledge(), api.getAnalytics(), api.getSystemStatus(), api.getKnowledgeGraph()])
       .then(([knowledgeResult, analyticsResult, statusResult, graphResult]) => {
@@ -98,10 +100,10 @@ export default function App() {
       })
     void api.getArchivedKnowledge().then(setArchivedKnowledge).catch(() => undefined)
     void api.getSupportAgents().then(setSupportAgents).catch(() => undefined)
-  }, [authLoading, authRequired, authUser])
+  }, [authLoading, authRequired, authUser, isCustomer])
 
   useEffect(() => {
-    if (authLoading || (authRequired && !authUser)) return
+    if (authLoading || (authRequired && !authUser) || isCustomer) return
     const timeout = window.setTimeout(() => {
       const requestVersion = ++conversationPageRequestVersion.current
       setConversationLoading(true)
@@ -116,7 +118,7 @@ export default function App() {
       })
     }, 250)
     return () => window.clearTimeout(timeout)
-  }, [authLoading, authRequired, authUser, conversationFilters, topSearch])
+  }, [authLoading, authRequired, authUser, conversationFilters, topSearch, isCustomer])
 
   async function refreshSystemStatus() {
     try {
@@ -130,7 +132,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (authLoading || (authRequired && !authUser)) return
+    if (authLoading || (authRequired && !authUser) || isCustomer) return
     const refreshStatus = () => {
       void api.getSystemStatus()
         .then((status) => { setSystemStatus(status); setHealthUnavailable(false) })
@@ -138,7 +140,7 @@ export default function App() {
     }
     const interval = window.setInterval(refreshStatus, 30_000)
     return () => window.clearInterval(interval)
-  }, [authLoading, authRequired, authUser])
+  }, [authLoading, authRequired, authUser, isCustomer])
 
   async function loadMoreConversations() {
     if (conversationLoading || !conversationHasMore) return
@@ -153,18 +155,18 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (authLoading || (authRequired && !authUser)) return
+    if (authLoading || (authRequired && !authUser) || isCustomer) return
     void api.getConversationMessages(selectedConversation.id)
       .then((messages) => setAgentThreads((current) => ({ ...current, [selectedConversation.id]: messages })))
       .catch(() => {
         // Seeded thread data remains available if the API is temporarily unavailable.
       })
-  }, [authLoading, authRequired, authUser, selectedConversation.id])
+  }, [authLoading, authRequired, authUser, selectedConversation.id, isCustomer])
 
   useEffect(() => {
-    if (authLoading || (authRequired && !authUser)) return
+    if (authLoading || (authRequired && !authUser) || isCustomer) return
     void api.getCustomerContext(selectedConversation.id).then(setCustomerContext).catch(() => setCustomerContext(undefined))
-  }, [authLoading, authRequired, authUser, selectedConversation.id])
+  }, [authLoading, authRequired, authUser, selectedConversation.id, isCustomer])
 
   async function refreshGraph() {
     const requestVersion = ++graphRequestVersion.current
@@ -518,7 +520,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <Sidebar
-        view={view}
+        view={activeView}
         onChange={setView}
         onHelp={() => setActiveModal('help')}
         onSettings={() => setActiveModal('settings')}
@@ -531,19 +533,19 @@ export default function App() {
       />
       <div className="app-body">
         <Topbar
-          key={view}
-          view={view}
-          searchQuery={view === 'knowledge' ? knowledgeQuery : topSearch}
-          onSearch={view === 'knowledge' ? setKnowledgeQuery : setTopSearch}
-          searchEnabled={view === 'inbox' || view === 'knowledge'}
-          searchPlaceholder={view === 'knowledge' ? 'Search knowledge' : 'Search conversations'}
+          key={activeView}
+          view={activeView}
+          searchQuery={activeView === 'knowledge' ? knowledgeQuery : topSearch}
+          onSearch={activeView === 'knowledge' ? setKnowledgeQuery : setTopSearch}
+          searchEnabled={activeView === 'inbox' || activeView === 'knowledge'}
+          searchPlaceholder={activeView === 'knowledge' ? 'Search knowledge' : 'Search conversations'}
           language={language}
           systemStatus={systemStatus}
           healthUnavailable={healthUnavailable}
           onRefreshStatus={refreshSystemStatus}
         />
         <main className="main-content">
-          {view === 'inbox' && (
+          {activeView === 'inbox' && (
             <AgentWorkspace
               selected={selectedConversation}
               conversations={conversations}
@@ -569,7 +571,7 @@ export default function App() {
               customerContext={customerContext}
             />
           )}
-          {view === 'customer' && (
+          {activeView === 'customer' && (
             <CustomerChat
               messages={customerMessages}
               input={customerInput}
@@ -590,7 +592,7 @@ export default function App() {
               language={language}
             />
           )}
-          {view === 'knowledge' && (
+          {activeView === 'knowledge' && (
             <KnowledgeBase
               query={knowledgeQuery}
               setQuery={setKnowledgeQuery}
@@ -610,7 +612,7 @@ export default function App() {
               graphRelationships={graphRelationships}
             />
           )}
-          {view === 'analytics' && <Analytics summary={analytics} onRefresh={refreshAnalytics} />}
+          {activeView === 'analytics' && <Analytics summary={analytics} onRefresh={refreshAnalytics} />}
         </main>
       </div>
       {activeModal && (

@@ -79,6 +79,8 @@ Example error:
 
 Authentication is optional for the local academic demo and is controlled by `AUTH_REQUIRED`. When it is `false` (the default), the application remains directly accessible for local demonstration while authentication endpoints remain available. Set `AUTH_REQUIRED=true` before exposing the application publicly; protected routes then require a bearer token issued by `/auth/login` or `/auth/bootstrap`, and role guards distinguish administrators, support agents, and customers.
 
+When authentication is required, customer accounts are limited to the Customer Chat workflow. Conversation queues, conversation messages, knowledge records, analytics, system status, graph exploration, and management actions require an administrator or support-agent role. The frontend mirrors this policy by opening customer accounts directly in Customer Chat and skipping staff-only data requests.
+
 ## GET /health
 
 Checks whether the backend is running and reports current AI, database, and retrieval configuration.

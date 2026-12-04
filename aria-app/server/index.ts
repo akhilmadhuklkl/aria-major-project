@@ -515,7 +515,7 @@ app.post('/api/auth/logout', authService.requireAuth, async (request, response) 
   response.status(204).send()
 })
 
-app.get('/api/system-status', async (_request, response) => {
+app.get('/api/system-status', roleGuard('admin', 'support_agent'), async (_request, response) => {
   const health = await getHealthSnapshot()
   const knowledge = await knowledgeRepository.listKnowledge()
   const indexedKnowledge = knowledge.filter((item) => item.status === 'indexed').length
@@ -797,7 +797,7 @@ app.post('/api/chat/stream', chatLimiter, async (request, response) => {
   response.end()
 })
 
-app.get('/api/conversations', async (_request, response) => {
+app.get('/api/conversations', roleGuard('admin', 'support_agent'), async (_request, response) => {
   const rows = (await conversationRepository.listConversations()).map(({ customerName, ...item }) => ({ ...item, customer: customerName }))
   response.json(rows)
 })
@@ -806,7 +806,7 @@ app.get('/api/support-agents', roleGuard('admin', 'support_agent'), async (_requ
   response.json(await authService.listSupportAgents())
 })
 
-app.get('/api/conversations/page', async (request, response) => {
+app.get('/api/conversations/page', roleGuard('admin', 'support_agent'), async (request, response) => {
   const limit = Math.min(Math.max(Number(request.query.limit ?? 50) || 50, 1), 100)
   const offset = Math.max(Number(request.query.offset ?? 0) || 0, 0)
   const search = String(request.query.q ?? '').trim()
@@ -929,7 +929,7 @@ app.get('/api/conversations/:id/export', roleGuard('admin', 'support_agent'), as
   response.send(lines.join('\n'))
 })
 
-app.get('/api/conversations/:id/messages', async (request, response) => {
+app.get('/api/conversations/:id/messages', roleGuard('admin', 'support_agent'), async (request, response) => {
   response.json(await conversationRepository.listMessages(Number(request.params.id)))
 })
 
@@ -1005,7 +1005,7 @@ app.post('/api/agent-actions', roleGuard('admin', 'support_agent'), async (reque
   response.status(201).json(entry)
 })
 
-app.get('/api/knowledge', async (_request, response) => {
+app.get('/api/knowledge', roleGuard('admin', 'support_agent'), async (_request, response) => {
   response.json(await knowledgeRepository.listKnowledge())
 })
 
@@ -1215,7 +1215,7 @@ app.delete('/api/knowledge', roleGuard('admin', 'support_agent'), async (request
   response.json(result)
 })
 
-app.get('/api/analytics/summary', async (request, response) => {
+app.get('/api/analytics/summary', roleGuard('admin', 'support_agent'), async (request, response) => {
   const range = String(request.query.range ?? '7d')
   const since = range === 'all' ? undefined : new Date(Date.now() - (range === '30d' ? 30 : 7) * 24 * 60 * 60 * 1000).toISOString()
   const { conversationCount, feedbackStats, accepted, corrected, topicRows, rejected, retrievalRows, providerRows, escalationCount, responseMessageCount, latencyStats, confidenceStats, groundedResponseCount, highConfidenceCount, lowConfidenceCount, qualityTrend } = await analyticsRepository.getAnalyticsMetrics(since, Number(process.env.AI_CONFIDENCE_THRESHOLD ?? 0.7))
