@@ -542,7 +542,7 @@ The endpoint extracts text in memory, creates a local MiniLM embedding, and pers
 
 ## GET /analytics/summary
 
-Returns persisted support metrics, learning-loop metrics, topic counts, source-quality summaries, and assigned-agent performance for the selected date range.
+Returns persisted support metrics, learning-loop metrics, topic counts, source-quality summaries, and assigned-agent performance for the selected date range. Agent-performance rows are scoped to conversations created within that range; response and feedback totals are calculated only from those conversations.
 
 Example:
 

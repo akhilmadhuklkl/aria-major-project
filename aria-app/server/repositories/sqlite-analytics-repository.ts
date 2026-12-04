@@ -48,7 +48,7 @@ export function createSqliteAnalyticsRepository(db: DatabaseSync): AnalyticsRepo
     },
 
     getAgentPerformance(since) {
-      const dateClause = since ? ' AND created_at >= ?' : ''
+      const conversationDateClause = since ? ' AND c.created_at >= ?' : ''
       const rows = db.prepare(`
         WITH response_stats AS (
           SELECT c.assigned_to AS agent,
@@ -59,7 +59,7 @@ export function createSqliteAnalyticsRepository(db: DatabaseSync): AnalyticsRepo
             SUM(CASE WHEN m.confidence IS NOT NULL THEN 1 ELSE 0 END) AS confidenceCount
           FROM messages AS m
           JOIN conversations AS c ON c.id = m.conversation_id
-          WHERE m.role = 'assistant' AND c.assigned_to IS NOT NULL AND c.assigned_to != ''${dateClause.replace('created_at', 'm.created_at')}
+          WHERE m.role = 'assistant' AND c.assigned_to IS NOT NULL AND c.assigned_to != ''${conversationDateClause}
           GROUP BY c.assigned_to
         ), feedback_stats AS (
           SELECT c.assigned_to AS agent,
@@ -67,7 +67,7 @@ export function createSqliteAnalyticsRepository(db: DatabaseSync): AnalyticsRepo
             SUM(CASE WHEN f.feedback_type = 'accepted' THEN 1 ELSE 0 END) AS acceptedCount
           FROM feedback AS f
           JOIN conversations AS c ON c.id = f.conversation_id
-          WHERE c.assigned_to IS NOT NULL AND c.assigned_to != ''${dateClause.replace('created_at', 'f.created_at')}
+          WHERE c.assigned_to IS NOT NULL AND c.assigned_to != ''${conversationDateClause}
           GROUP BY c.assigned_to
         )
         SELECT c.assigned_to AS agent,
@@ -84,7 +84,7 @@ export function createSqliteAnalyticsRepository(db: DatabaseSync): AnalyticsRepo
         FROM conversations AS c
         LEFT JOIN response_stats AS r ON r.agent = c.assigned_to
         LEFT JOIN feedback_stats AS f ON f.agent = c.assigned_to
-        WHERE c.assigned_to IS NOT NULL AND c.assigned_to != ''${dateClause.replace('created_at', 'c.created_at')}
+        WHERE c.assigned_to IS NOT NULL AND c.assigned_to != ''${conversationDateClause}
         GROUP BY c.assigned_to, r.assistantResponses, r.latencyTotal, r.latencyCount,
           r.confidenceTotal, r.confidenceCount, f.feedbackRecords, f.acceptedCount
         ORDER BY conversations DESC, agent ASC

@@ -76,7 +76,7 @@ export function createPostgresAnalyticsRepository(client: Pick<Pool | PoolClient
     },
 
     async getAgentPerformance(since) {
-      const dateFilter = since ? ' AND created_at >= $1' : ''
+      const conversationDateFilter = since ? ' AND c.created_at >= $1' : ''
       const result = await client.query<{
         agent: string
         conversations: string | number
@@ -99,7 +99,7 @@ export function createPostgresAnalyticsRepository(client: Pick<Pool | PoolClient
             COUNT(m.confidence)::int AS "confidenceCount"
           FROM messages AS m
           JOIN conversations AS c ON c.id = m.conversation_id
-          WHERE m.role = 'assistant' AND c.assigned_to IS NOT NULL AND c.assigned_to != ''${dateFilter.replace('created_at', 'm.created_at')}
+          WHERE m.role = 'assistant' AND c.assigned_to IS NOT NULL AND c.assigned_to != ''${conversationDateFilter}
           GROUP BY c.assigned_to
         ), feedback_stats AS (
           SELECT c.assigned_to AS agent,
@@ -107,7 +107,7 @@ export function createPostgresAnalyticsRepository(client: Pick<Pool | PoolClient
             COUNT(*) FILTER (WHERE f.feedback_type = 'accepted')::int AS "acceptedCount"
           FROM feedback AS f
           JOIN conversations AS c ON c.id = f.conversation_id
-          WHERE c.assigned_to IS NOT NULL AND c.assigned_to != ''${dateFilter.replace('created_at', 'f.created_at')}
+          WHERE c.assigned_to IS NOT NULL AND c.assigned_to != ''${conversationDateFilter}
           GROUP BY c.assigned_to
         )
         SELECT c.assigned_to AS agent,
@@ -124,7 +124,7 @@ export function createPostgresAnalyticsRepository(client: Pick<Pool | PoolClient
         FROM conversations AS c
         LEFT JOIN response_stats AS r ON r.agent = c.assigned_to
         LEFT JOIN feedback_stats AS f ON f.agent = c.assigned_to
-        WHERE c.assigned_to IS NOT NULL AND c.assigned_to != ''${dateFilter.replace('created_at', 'c.created_at')}
+        WHERE c.assigned_to IS NOT NULL AND c.assigned_to != ''${conversationDateFilter}
         GROUP BY c.assigned_to, r."assistantResponses", r."latencyTotal", r."latencyCount",
           r."confidenceTotal", r."confidenceCount", f."feedbackRecords", f."acceptedCount"
         ORDER BY conversations DESC, agent ASC

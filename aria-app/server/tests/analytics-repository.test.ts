@@ -117,13 +117,16 @@ test('agent performance aggregates assigned workload and response signals', () =
     db.prepare('INSERT INTO conversations VALUES (?, ?, ?, ?, ?)').run(1, 'Agent A', 'open', 1, since)
     db.prepare('INSERT INTO conversations VALUES (?, ?, ?, ?, ?)').run(2, 'Agent A', 'pending', 0, '2026-01-09T00:00:00.000Z')
     db.prepare('INSERT INTO conversations VALUES (?, ?, ?, ?, ?)').run(3, 'Agent B', 'resolved', 0, '2026-01-01T00:00:00.000Z')
+    db.prepare('INSERT INTO conversations VALUES (?, ?, ?, ?, ?)').run(4, 'Agent A', 'resolved', 0, '2026-01-01T00:00:00.000Z')
     const message = db.prepare('INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?)')
     message.run('a-1', 1, 'assistant', 100, 0.8, since)
     message.run('a-2', 2, 'assistant', 200, 0.6, '2026-01-09T00:00:00.000Z')
     message.run('a-3', 1, 'customer', null, null, since)
+    message.run('a-4', 4, 'assistant', 999, 0.1, '2026-01-09T00:00:00.000Z')
     const feedback = db.prepare('INSERT INTO feedback VALUES (?, ?, ?, ?)')
     feedback.run('f-1', 1, 'accepted', since)
     feedback.run('f-2', 2, 'edited', '2026-01-09T00:00:00.000Z')
+    feedback.run('f-3', 4, 'accepted', '2026-01-09T00:00:00.000Z')
 
     const rows = createSqliteAnalyticsRepository(db).getAgentPerformance(since)
     assert.deepEqual(rows, [{
