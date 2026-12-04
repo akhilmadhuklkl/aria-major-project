@@ -19,10 +19,24 @@ export type AnalyticsMetrics = {
   qualityTrend: Array<{ day: string; quality: number; rating: number }>
 }
 
+export type AgentPerformanceRow = {
+  agent: string
+  conversations: number
+  openConversations: number
+  assistantResponses: number
+  escalations: number
+  averageLatencyMs: number
+  averageConfidence: number
+  feedbackRecords: number
+  acceptanceRate: number
+}
+
 export interface AnalyticsRepository {
   getAnalyticsMetrics(since: string | undefined, confidenceThreshold: number): AnalyticsMetrics
+  getAgentPerformance(since: string | undefined): AgentPerformanceRow[]
 }
 
 export interface AsyncAnalyticsRepository {
   getAnalyticsMetrics(since: string | undefined, confidenceThreshold: number): Promise<AnalyticsMetrics>
+  getAgentPerformance(since: string | undefined): Promise<AgentPerformanceRow[]>
 }

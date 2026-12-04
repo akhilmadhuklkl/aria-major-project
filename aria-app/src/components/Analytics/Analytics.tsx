@@ -7,6 +7,7 @@ import { LearningSources } from './LearningSources'
 import { RetrievalBreakdown } from './RetrievalBreakdown'
 import { ProviderBreakdown } from './ProviderBreakdown'
 import { QualityReport } from './QualityReport'
+import { AgentPerformance } from './AgentPerformance'
 import type { AnalyticsSummary } from '../../types'
 
 export function Analytics({ summary, onRefresh }: { summary?: AnalyticsSummary; onRefresh: (range?: string) => Promise<void> }) {
@@ -86,6 +87,7 @@ export function Analytics({ summary, onRefresh }: { summary?: AnalyticsSummary; 
         <span><strong>{(summary?.retrieval ?? []).find((item) => item.method === 'hybrid')?.count ?? 0}</strong> hybrid retrieval responses</span>
       </div>
       <ChartsSection topics={summary?.topics} quality={summary?.averageQuality} qualityTrend={summary?.qualityTrend} />
+      <AgentPerformance rows={summary?.agentPerformance} />
       <LearningSources strongestSources={summary?.strongestSources} reviewSources={summary?.reviewSources} />
       <RetrievalBreakdown retrieval={summary?.retrieval} />
       <ProviderBreakdown providers={summary?.providers} />

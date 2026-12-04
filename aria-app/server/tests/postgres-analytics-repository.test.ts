@@ -46,3 +46,25 @@ test('PostgreSQL analytics returns zero values for empty aggregate results', asy
   assert.deepEqual(metrics.topicRows, [])
   assert.deepEqual(metrics.qualityTrend, [])
 })
+
+test('PostgreSQL agent performance maps workload aggregates', async () => {
+  const query = async (sql: string) => {
+    if (sql.includes('WITH response_stats')) {
+      return {
+        rows: [{
+          agent: 'Agent A', conversations: '2', openConversations: '2', escalations: '1',
+          assistantResponses: '2', latencyTotal: '300', latencyCount: '2',
+          confidenceTotal: '1.4', confidenceCount: '2', feedbackRecords: '2', acceptedCount: '1',
+        }],
+        rowCount: 1,
+      }
+    }
+    return { rows: [], rowCount: 0 }
+  }
+  const repository = createPostgresAnalyticsRepository({ query } as unknown as Pick<Pool, 'query'>)
+  assert.deepEqual(await repository.getAgentPerformance('2026-01-08T00:00:00.000Z'), [{
+    agent: 'Agent A', conversations: 2, openConversations: 2, assistantResponses: 2,
+    escalations: 1, averageLatencyMs: 150, averageConfidence: 0.7,
+    feedbackRecords: 2, acceptanceRate: 50,
+  }])
+})

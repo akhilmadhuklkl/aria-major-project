@@ -1219,6 +1219,7 @@ app.get('/api/analytics/summary', async (request, response) => {
   const range = String(request.query.range ?? '7d')
   const since = range === 'all' ? undefined : new Date(Date.now() - (range === '30d' ? 30 : 7) * 24 * 60 * 60 * 1000).toISOString()
   const { conversationCount, feedbackStats, accepted, corrected, topicRows, rejected, retrievalRows, providerRows, escalationCount, responseMessageCount, latencyStats, confidenceStats, groundedResponseCount, highConfidenceCount, lowConfidenceCount, qualityTrend } = await analyticsRepository.getAnalyticsMetrics(since, Number(process.env.AI_CONFIDENCE_THRESHOLD ?? 0.7))
+  const agentPerformance = await analyticsRepository.getAgentPerformance(since)
   const sourceStats = await knowledgeRepository.getKnowledgeSourceFeedbackStats()
   const adaptedSources = sourceStats.map((source) => ({
     title: source.title,
@@ -1278,6 +1279,7 @@ app.get('/api/analytics/summary', async (request, response) => {
       quality: Math.round(item.quality),
       rating: Number(item.rating.toFixed(1)),
     })),
+    agentPerformance,
     topics: topicRows,
     learningSignals: {
       learnedSourceCount,

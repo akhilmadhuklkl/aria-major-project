@@ -196,6 +196,7 @@ export interface AnalyticsSummary {
   averageLatencyMs?: number
   averageConfidence?: number
   qualityTrend?: QualityTrendData[]
+  agentPerformance?: AgentPerformance[]
   qualityReport?: {
     groundedResponses: number
     groundedResponseRate: number
@@ -204,6 +205,18 @@ export interface AnalyticsSummary {
     lowConfidenceResponses: number
     reviewSourceCount: number
   }
+}
+
+export interface AgentPerformance {
+  agent: string
+  conversations: number
+  openConversations: number
+  assistantResponses: number
+  escalations: number
+  averageLatencyMs: number
+  averageConfidence: number
+  feedbackRecords: number
+  acceptanceRate: number
 }
 
 export interface LearningSignals {

@@ -387,6 +387,21 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .analytics-range-select { height: 30px; padding: 0 8px; border: 1px solid #dfe8e5; border-radius: 5px; background: white; color: var(--muted); font-size: 9px; font-weight: 800; }
 .analytics-summary-line { margin-top: 10px; display: flex; gap: 18px; color: var(--muted); font-size: 9px; }
 .analytics-summary-line strong { color: var(--teal-dark); font-size: 12px; }
+.agent-performance { margin-top: 16px; padding: 14px; border: 1px solid #dfe8e5; border-radius: 7px; background: rgba(255, 255, 255, .94); box-shadow: 0 8px 22px rgba(27, 55, 50, .05); }
+.agent-performance-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.agent-performance-heading h3 { margin: 0; font-size: 11px; }
+.agent-performance-heading span { display: block; margin-top: 4px; color: var(--muted); font-size: 8px; }
+.agent-performance-heading strong { display: inline-flex; align-items: center; gap: 5px; color: var(--teal-dark); font-size: 9px; white-space: nowrap; }
+.agent-performance-table-wrap { margin-top: 12px; overflow-x: auto; }
+.agent-performance-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 9px; }
+.agent-performance-table th, .agent-performance-table td { padding: 9px 8px; border-bottom: 1px solid #edf1f0; text-align: left; white-space: nowrap; }
+.agent-performance-table thead th { color: var(--muted); font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.agent-performance-table tbody th { color: var(--ink); font-weight: 800; }
+.agent-performance-table tbody td { color: var(--muted); }
+.agent-performance-value, .agent-performance-warning { display: inline-flex; align-items: center; gap: 4px; }
+.agent-performance-value { color: var(--teal-dark); }
+.agent-performance-warning { color: #b35d39; font-weight: 800; }
+.agent-performance-empty { margin: 12px 0 0; padding: 14px; border: 1px dashed var(--line-strong); border-radius: 6px; color: var(--muted); background: var(--surface-soft); font-size: 9px; text-align: center; }
 .page-intro h2 { margin: 0; font-size: 18px; }
 .page-intro p { max-width: 100%; margin: 5px 0 0; color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
 .knowledge-toolbar { margin-top: 16px; padding: 12px; display: flex; gap: 8px; border: 1px solid #dfe8e5; border-radius: 7px; background: rgba(255, 255, 255, .92); box-shadow: 0 8px 22px rgba(27, 55, 50, .05); }
