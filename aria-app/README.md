@@ -219,6 +219,13 @@ When embedded Mastra is enabled, ARIA stores Mastra workflow and observability s
 
 Optional external channels can submit messages through the authenticated provider-neutral endpoint `POST /api/integrations/inbound` after setting `CHANNEL_WEBHOOK_SECRET`. Include a provider message ID as `externalMessageId` to make webhook retries idempotent; repeated deliveries return the original response instead of duplicating the conversation exchange. Signed requests can be enforced with `CHANNEL_WEBHOOK_AUTH_MODE=signature`; the default `either` mode supports token and HMAC authentication during connector migration. Accepted, duplicate, and invalid deliveries are auditable without logging customer message content. The adapter returns the ARIA conversation ID and generated response, allowing a future Slack, WhatsApp, Teams, or email connector to reuse the same backend workflow without duplicating retrieval or persistence logic.
 
+Provider-specific adapters are available for Slack and WhatsApp Cloud API:
+
+- Slack Events API: `POST /api/integrations/slack/events`. Configure `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN`. URL verification, replay-resistant request signatures, bot-message filtering, idempotent event handling, outbound `chat.postMessage`, and audit events are supported.
+- WhatsApp Cloud API: `GET` and `POST /api/integrations/whatsapp/webhook`. Configure `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, and `WHATSAPP_ACCESS_TOKEN`. Meta webhook verification, HMAC validation, text-message parsing, idempotent message handling, Graph API replies, and audit events are supported.
+
+Both adapters reuse the same ARIA retrieval, response generation, conversation persistence, escalation, and feedback workflow as the web chat. They do not log message content or provider credentials. Provider secrets should be configured only in the deployment secret manager.
+
 ## Production Build
 
 Create a production build:
