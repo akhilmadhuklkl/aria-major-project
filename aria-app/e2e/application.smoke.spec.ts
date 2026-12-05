@@ -493,7 +493,10 @@ test.describe('ARIA application smoke coverage', () => {
   })
 
   test('assigns and escalates a conversation from Agent Workspace', async ({ page }) => {
+    const conversationPageResponse = page.waitForResponse((response) => response.url().includes('/api/conversations/page') && response.ok())
     await page.goto('/')
+    await conversationPageResponse
+    await expect(page.getByRole('button', { name: /Mine conversations/ }).locator('b')).not.toHaveText('0')
     await page.getByRole('button', { name: 'Conversation options' }).click()
 
     const assignment = page.getByLabel('Assign to')
