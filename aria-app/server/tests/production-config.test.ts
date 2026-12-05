@@ -79,3 +79,22 @@ test('production configuration accepts a separate Mastra database and rejects un
   })
   assert.equal(unsafe.find((check) => check.name === 'Mastra storage configuration')?.passed, false)
 })
+
+test('production configuration rejects partially configured provider adapters', () => {
+  const slack = inspectProductionConfig({ ...validEnvironment, SLACK_SIGNING_SECRET: 'configured-slack-secret' })
+  assert.equal(slack.find((check) => check.name === 'Slack adapter configuration')?.passed, false)
+
+  const whatsapp = inspectProductionConfig({ ...validEnvironment, WHATSAPP_VERIFY_TOKEN: 'configured-whatsapp-token', WHATSAPP_APP_SECRET: 'configured-app-secret' })
+  assert.equal(whatsapp.find((check) => check.name === 'WhatsApp adapter configuration')?.passed, false)
+
+  const complete = inspectProductionConfig({
+    ...validEnvironment,
+    SLACK_SIGNING_SECRET: 'configured-slack-secret',
+    SLACK_BOT_TOKEN: 'configured-slack-token',
+    WHATSAPP_VERIFY_TOKEN: 'configured-whatsapp-token',
+    WHATSAPP_APP_SECRET: 'configured-app-secret',
+    WHATSAPP_ACCESS_TOKEN: 'configured-whatsapp-token',
+  })
+  assert.equal(complete.find((check) => check.name === 'Slack adapter configuration')?.passed, true)
+  assert.equal(complete.find((check) => check.name === 'WhatsApp adapter configuration')?.passed, true)
+})

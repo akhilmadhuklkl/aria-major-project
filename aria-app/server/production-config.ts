@@ -63,6 +63,14 @@ export function inspectProductionConfig(env: NodeJS.ProcessEnv = process.env): P
   const channelAuthenticationModeValid = channelAuthenticationMode === 'token' || channelAuthenticationMode === 'signature' || channelAuthenticationMode === 'either'
   addCheck(checks, 'Inbound channel authentication mode', channelAuthenticationModeValid, channelAuthenticationModeValid ? `CHANNEL_WEBHOOK_AUTH_MODE=${channelAuthenticationMode}` : 'CHANNEL_WEBHOOK_AUTH_MODE must be token, signature, or either')
 
+  const slackAdapterValues = [env.SLACK_SIGNING_SECRET, env.SLACK_BOT_TOKEN].map((value) => Boolean(value?.trim()))
+  const slackAdapterReady = slackAdapterValues.every(Boolean) || slackAdapterValues.every((value) => !value)
+  addCheck(checks, 'Slack adapter configuration', slackAdapterReady, slackAdapterReady ? 'Slack adapter is disabled or fully configured' : 'Set both SLACK_SIGNING_SECRET and SLACK_BOT_TOKEN, or leave both unset')
+
+  const whatsappAdapterValues = [env.WHATSAPP_VERIFY_TOKEN, env.WHATSAPP_APP_SECRET, env.WHATSAPP_ACCESS_TOKEN].map((value) => Boolean(value?.trim()))
+  const whatsappAdapterReady = whatsappAdapterValues.every(Boolean) || whatsappAdapterValues.every((value) => !value)
+  addCheck(checks, 'WhatsApp adapter configuration', whatsappAdapterReady, whatsappAdapterReady ? 'WhatsApp adapter is disabled or fully configured' : 'Set WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET, and WHATSAPP_ACCESS_TOKEN, or leave all unset')
+
   const port = Number(env.PORT ?? 8787)
   addCheck(checks, 'Application port valid', Number.isInteger(port) && port > 0 && port <= 65535, `PORT=${String(env.PORT ?? 8787)}`)
   return checks

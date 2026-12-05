@@ -36,7 +36,18 @@ Set `MASTRA_STORAGE_AUTO_INIT=false` only after the migration succeeds. `verify:
 
 ### Inbound channel adapter
 
-The optional provider-neutral endpoint `POST /api/integrations/inbound` accepts `{ channel, message, conversationId?, customerName?, language?, externalMessageId? }` and routes the message through the normal conversation, retrieval, response, and escalation flow. Configure `CHANNEL_WEBHOOK_SECRET` with a random value of at least 16 characters and send it in `X-ARIA-Channel-Token`. The endpoint is rate-limited and remains disabled when the secret is absent. Provider-specific Slack, WhatsApp, Teams, or email adapters can translate their native payloads into this contract later.
+The optional provider-neutral endpoint `POST /api/integrations/inbound` accepts `{ channel, message, conversationId?, customerName?, language?, externalMessageId? }` and routes the message through the normal conversation, retrieval, response, and escalation flow. Configure `CHANNEL_WEBHOOK_SECRET` with a random value of at least 16 characters and send it in `X-ARIA-Channel-Token`. The endpoint is rate-limited and remains disabled when the secret is absent.
+
+### Provider-specific channel adapters
+
+Slack and WhatsApp Cloud API adapters are included for deployments that need direct provider webhooks:
+
+| Provider | Webhook URL | Required secrets | Outbound delivery |
+| --- | --- | --- | --- |
+| Slack Events API | `/api/integrations/slack/events` | `SLACK_SIGNING_SECRET`, `SLACK_BOT_TOKEN` | Slack `chat.postMessage` |
+| WhatsApp Cloud API | `/api/integrations/whatsapp/webhook` | `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN` | Meta Graph API text message |
+
+Slack requests use the provider timestamped signing scheme and ignore bot-generated messages. WhatsApp uses the Meta verification challenge for `GET` and `X-Hub-Signature-256` for `POST`. Both adapters use the provider event/message ID as the durable idempotency key, reuse the standard ARIA conversation workflow, and write audit metadata without message content. Configure the URLs behind HTTPS and keep the provider credentials in the deployment secret manager.
 
 ## PostgreSQL migration preparation
 

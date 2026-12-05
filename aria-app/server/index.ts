@@ -24,7 +24,17 @@ import {
   LocalEmbeddingService,
 } from './embedding-service.js'
 import { createWebhookService, normalizeWebhookEvents, validateWebhookUrl, webhookEvents, type WebhookEvent } from './webhooks.js'
-import { getChannelAuthenticationMode, isUsableChannelSecret, matchesChannelSignature, matchesChannelToken, parseInboundChannelMessage } from './channel-integration.js'
+import {
+  getChannelAuthenticationMode,
+  isUsableChannelSecret,
+  matchesChannelSignature,
+  matchesChannelToken,
+  matchesSlackSignature,
+  matchesWhatsAppSignature,
+  parseInboundChannelMessage,
+  parseSlackEvent,
+  parseWhatsAppMessages,
+} from './channel-integration.js'
 import { Neo4jGraphStore } from './neo4j-graph-store.js'
 import { getRuntimeMetrics, recordRequest } from './metrics.js'
 import { databaseEngine } from './database-runtime.js'
@@ -204,7 +214,11 @@ app.use((_request, response, next) => {
 app.use('/api/auth', authLimiter)
 
 app.use('/api', (request, response, next) => {
-  if (request.path === '/integrations/inbound') {
+  if (
+    request.path === '/integrations/inbound'
+    || request.path === '/integrations/slack/events'
+    || request.path === '/integrations/whatsapp/webhook'
+  ) {
     next()
     return
   }
@@ -594,11 +608,13 @@ app.get('/api/interim-status', (_request, response) => {
       'Inbound channel delivery audit events without message-content logging',
       'Signed inbound channel requests with timestamp replay protection',
       'Configurable inbound channel authentication policy with signature-only deployment mode',
+      'Slack Events API adapter with signature verification and outbound replies',
+      'WhatsApp Cloud API adapter with webhook verification and outbound replies',
       'Manual production verification workflow for PostgreSQL deployment',
     ],
     pendingForFinal: [
       'Managed PostgreSQL deployment execution and monitored rollout',
-      'Optional provider-specific external channel integrations and hosted Mastra Studio operations',
+      'Hosted Mastra Studio workspace deployment and ongoing operations',
     ],
   })
 })
@@ -698,6 +714,40 @@ async function processChatRequest(query: string, requestedConversationId: number
   }
 }
 
+async function sendSlackMessage(channelId: string, message: string) {
+  const botToken = process.env.SLACK_BOT_TOKEN?.trim()
+  if (!isUsableChannelSecret(botToken)) throw new Error('Slack bot token is not configured')
+  const endpoint = process.env.SLACK_API_URL?.trim() || 'https://slack.com/api/chat.postMessage'
+  const result = await fetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${botToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ channel: channelId, text: message }),
+  })
+  const payload = await result.json().catch(() => ({})) as Record<string, unknown>
+  if (!result.ok || payload.ok !== true) throw new Error('Slack message delivery failed')
+}
+
+async function sendWhatsAppMessage(phoneNumberId: string, recipient: string, message: string) {
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim()
+  if (!isUsableChannelSecret(accessToken)) throw new Error('WhatsApp access token is not configured')
+  const configuredEndpoint = process.env.WHATSAPP_GRAPH_API_URL?.trim()
+  const endpoint = configuredEndpoint
+    ? configuredEndpoint.replace('{phoneNumberId}', encodeURIComponent(phoneNumberId))
+    : `https://graph.facebook.com/v20.0/${encodeURIComponent(phoneNumberId)}/messages`
+  const result = await fetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: recipient,
+      type: 'text',
+      text: { body: message },
+    }),
+  })
+  const payload = await result.json().catch(() => ({})) as Record<string, unknown>
+  if (!result.ok || payload.error) throw new Error('WhatsApp message delivery failed')
+}
+
 function parseChatRequest(request: express.Request) {
   const query = String(request.body?.message ?? '').trim()
   const requestedConversationId = Number(request.body?.conversationId)
@@ -765,6 +815,102 @@ app.post('/api/integrations/inbound', channelWebhookLimiter, async (request, res
     deduplicated,
     response: result,
   })
+})
+
+app.post('/api/integrations/slack/events', channelWebhookLimiter, async (request, response) => {
+  const signingSecret = process.env.SLACK_SIGNING_SECRET
+  if (!isUsableChannelSecret(signingSecret)) {
+    response.status(503).json({ error: 'Slack integration is not configured' })
+    return
+  }
+  if (!matchesSlackSignature(signingSecret, request.header('X-Slack-Request-Timestamp'), (request as RequestWithRawBody).rawBody, request.header('X-Slack-Signature'))) {
+    response.status(401).json({ error: 'invalid Slack signature' })
+    return
+  }
+
+  const payload = parseSlackEvent(request.body)
+  if (!payload) {
+    response.json({ ok: true, ignored: true })
+    return
+  }
+  if (payload.type === 'challenge') {
+    response.json({ challenge: payload.challenge })
+    return
+  }
+  if (!isUsableChannelSecret(process.env.SLACK_BOT_TOKEN)) {
+    response.status(503).json({ error: 'Slack bot delivery is not configured' })
+    return
+  }
+
+  try {
+    const result = await processChatRequest(payload.message, 0, 'en', payload.customerName, 'slack', payload.externalMessageId)
+    const deduplicated = 'deduplicated' in result && result.deduplicated === true
+    if (!deduplicated) await sendSlackMessage(payload.channelId, result.answer)
+    await recordAudit(request, {
+      action: deduplicated ? 'channel.slack.duplicate' : 'channel.slack.processed',
+      entityType: 'channel_message',
+      entityId: payload.externalMessageId,
+      metadata: { channel: 'slack', conversationId: result.conversationId, deduplicated, shouldEscalate: result.shouldEscalate },
+    })
+    response.json({ ok: true, conversationId: result.conversationId, deduplicated })
+  } catch {
+    response.status(502).json({ error: 'Slack message could not be processed' })
+  }
+})
+
+app.get('/api/integrations/whatsapp/webhook', channelWebhookLimiter, (request, response) => {
+  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN
+  const mode = String(request.query['hub.mode'] ?? '')
+  const token = String(request.query['hub.verify_token'] ?? '')
+  const challenge = String(request.query['hub.challenge'] ?? '')
+  if (mode !== 'subscribe' || !isUsableChannelSecret(verifyToken) || !matchesChannelToken(verifyToken, token) || !challenge) {
+    response.status(403).send('Webhook verification failed')
+    return
+  }
+  response.type('text/plain').send(challenge)
+})
+
+app.post('/api/integrations/whatsapp/webhook', channelWebhookLimiter, async (request, response) => {
+  const appSecret = process.env.WHATSAPP_APP_SECRET
+  if (!isUsableChannelSecret(appSecret)) {
+    response.status(503).json({ error: 'WhatsApp integration is not configured' })
+    return
+  }
+  if (!matchesWhatsAppSignature(appSecret, (request as RequestWithRawBody).rawBody, request.header('X-Hub-Signature-256'))) {
+    response.status(401).json({ error: 'invalid WhatsApp signature' })
+    return
+  }
+
+  const messages = parseWhatsAppMessages(request.body)
+  if (!messages.length) {
+    response.json({ received: true, processed: 0 })
+    return
+  }
+  if (!isUsableChannelSecret(process.env.WHATSAPP_ACCESS_TOKEN)) {
+    response.status(503).json({ error: 'WhatsApp message delivery is not configured' })
+    return
+  }
+
+  try {
+    let processed = 0
+    let deduplicated = 0
+    for (const inbound of messages) {
+      const result = await processChatRequest(inbound.message, 0, 'en', inbound.customerName, 'whatsapp', inbound.externalMessageId)
+      const isDuplicate = 'deduplicated' in result && result.deduplicated === true
+      if (!isDuplicate) await sendWhatsAppMessage(inbound.phoneNumberId, inbound.from, result.answer)
+      await recordAudit(request, {
+        action: isDuplicate ? 'channel.whatsapp.duplicate' : 'channel.whatsapp.processed',
+        entityType: 'channel_message',
+        entityId: inbound.externalMessageId,
+        metadata: { channel: 'whatsapp', conversationId: result.conversationId, deduplicated: isDuplicate, shouldEscalate: result.shouldEscalate },
+      })
+      processed += 1
+      if (isDuplicate) deduplicated += 1
+    }
+    response.json({ received: true, processed, deduplicated })
+  } catch {
+    response.status(502).json({ error: 'WhatsApp message could not be processed' })
+  }
 })
 
 app.post('/api/chat', chatLimiter, async (request, response) => {

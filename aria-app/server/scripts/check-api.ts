@@ -80,11 +80,13 @@ try {
       && implementationStatus.completed.includes('Durable Mastra workflow and observability storage with CI migration and verification')
       && implementationStatus.completed.includes('Generic authenticated inbound channel adapter with conversation routing')
       && implementationStatus.completed.includes('Configurable inbound channel authentication policy with signature-only deployment mode')
+      && implementationStatus.completed.includes('Slack Events API adapter with signature verification and outbound replies')
+      && implementationStatus.completed.includes('WhatsApp Cloud API adapter with webhook verification and outbound replies')
       && implementationStatus.completed.includes('Manual production verification workflow for PostgreSQL deployment')
       && implementationStatus.completed.includes('Embedded Mastra agent can serve the main chat flow with automatic local fallback')
       && implementationStatus.completed.includes('Registered Mastra support-response workflow for Studio discovery and execution')
       && implementationStatus.pendingForFinal.includes('Managed PostgreSQL deployment execution and monitored rollout')
-      && implementationStatus.pendingForFinal.includes('Optional provider-specific external channel integrations and hosted Mastra Studio operations')
+      && implementationStatus.pendingForFinal.includes('Hosted Mastra Studio workspace deployment and ongoing operations')
       && !implementationStatus.pendingForFinal.includes('Long-term conversation memory')
       && !implementationStatus.pendingForFinal.some((item) => /authentication|adapter cutover|extended testing/i.test(item)),
     `completed=${implementationStatus.completed.length}, pending=${implementationStatus.pendingForFinal.length}`,
