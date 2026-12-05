@@ -4,6 +4,7 @@
 
 node_modules/
 dist/
+aria-app/test-results/
 .mastra/
 *.log
 .DS_Store
