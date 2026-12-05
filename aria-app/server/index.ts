@@ -71,6 +71,7 @@ async function recordAudit(request: express.Request, input: Omit<NewAuditLog, 'a
 
 const app = express()
 const allowedOrigins = (process.env.CORS_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean)
+const isProductionRuntime = process.env.NODE_ENV === 'production'
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'too many authentication attempts; try again later' } })
 const chatLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'too many chat requests; try again later' } })
 const channelWebhookLimiter = rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'too many channel messages; try again later' } })
@@ -172,7 +173,11 @@ async function getHealthSnapshot() {
 }
 
 app.use(helmet())
-app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : true }))
+app.use(cors({
+  origin: isProductionRuntime
+    ? (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin))
+    : allowedOrigins.length ? allowedOrigins : true,
+}))
 app.use(express.json({
   limit: '1mb',
   verify: (request, _response, buffer) => {
