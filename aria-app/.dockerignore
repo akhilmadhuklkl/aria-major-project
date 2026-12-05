@@ -3,6 +3,11 @@ dist
 .cache
 .mastra
 .env
+.git
+.github
+backups
+playwright-report
+test-results
 data/*.db-shm
 data/*.db-wal
 *.log

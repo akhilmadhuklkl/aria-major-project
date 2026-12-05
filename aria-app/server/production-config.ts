@@ -26,7 +26,15 @@ export function inspectProductionConfig(env: NodeJS.ProcessEnv = process.env): P
   addCheck(checks, 'PostgreSQL URL configured', Boolean(databaseUrl), databaseUrl ? `host=${databaseUrl.hostname}` : 'DATABASE_URL must use postgres:// or postgresql:// with a host and password')
   addCheck(checks, 'PostgreSQL TLS enabled', env.DB_SSL?.trim().toLowerCase() === 'true', env.DB_SSL?.trim().toLowerCase() === 'true' ? 'DB_SSL=true' : 'Set DB_SSL=true for managed PostgreSQL')
   addCheck(checks, 'Authentication required', env.AUTH_REQUIRED?.trim().toLowerCase() === 'true', env.AUTH_REQUIRED?.trim().toLowerCase() === 'true' ? 'Protected API routes enabled' : 'Set AUTH_REQUIRED=true before public exposure')
-  addCheck(checks, 'Explicit CORS origins configured', allowedOrigins.length > 0 && allowedOrigins.every((origin) => isHttpUrl(origin)), allowedOrigins.length > 0 ? `${allowedOrigins.length} allowed origin(s)` : 'Set CORS_ORIGINS to one or more http(s) origins; wildcard CORS is not allowed')
+  const secureCorsOrigins = allowedOrigins.length > 0 && allowedOrigins.every((origin) => isSecureOrigin(origin))
+  addCheck(
+    checks,
+    'Explicit CORS origins configured',
+    secureCorsOrigins,
+    secureCorsOrigins
+      ? `${allowedOrigins.length} secure origin(s)`
+      : 'Set CORS_ORIGINS to one or more https origins without paths, credentials, or wildcard values',
+  )
   addCheck(checks, 'AI provider configured', Boolean(mastraAgentUrl || hasProviderKey), mastraAgentUrl ? `remote Mastra host=${mastraAgentUrl.hostname}` : hasProviderKey ? `provider key configured for ${mastraModel}` : 'Configure MASTRA_AGENT_URL or the API key required by MASTRA_MODEL')
 
   const mastraSchema = env.MASTRA_DATABASE_SCHEMA?.trim() || 'mastra'
@@ -89,6 +97,21 @@ function isHttpUrl(value: string): boolean {
   try {
     const url = new URL(value)
     return url.protocol === 'http:' || url.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+function isSecureOrigin(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:'
+      && Boolean(url.hostname)
+      && !url.username
+      && !url.password
+      && url.pathname === '/'
+      && !url.search
+      && !url.hash
   } catch {
     return false
   }

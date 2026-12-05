@@ -25,6 +25,17 @@ test('production configuration rejects unsafe public API settings', () => {
   assert.equal(checks.find((check) => check.name === 'Explicit CORS origins configured')?.passed, false)
 })
 
+test('production configuration requires secure origin-only CORS values', () => {
+  const insecure = inspectProductionConfig({ ...validEnvironment, CORS_ORIGINS: 'http://app.example.com' })
+  assert.equal(insecure.find((check) => check.name === 'Explicit CORS origins configured')?.passed, false)
+
+  const pathBased = inspectProductionConfig({ ...validEnvironment, CORS_ORIGINS: 'https://app.example.com/support' })
+  assert.equal(pathBased.find((check) => check.name === 'Explicit CORS origins configured')?.passed, false)
+
+  const secure = inspectProductionConfig({ ...validEnvironment, CORS_ORIGINS: 'https://app.example.com,https://admin.example.com' })
+  assert.equal(secure.find((check) => check.name === 'Explicit CORS origins configured')?.passed, true)
+})
+
 test('production configuration validates inbound channel authentication mode', () => {
   const signatureOnly = inspectProductionConfig({ ...validEnvironment, CHANNEL_WEBHOOK_AUTH_MODE: 'signature' })
   assert.equal(signatureOnly.find((check) => check.name === 'Inbound channel authentication mode')?.passed, true)

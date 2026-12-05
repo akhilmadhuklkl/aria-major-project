@@ -143,7 +143,7 @@ Before using it:
 The workflow is intentionally manual so a deployment owner can choose the target and approve the verification window. It never prints the smoke token and does not run mutating API calls.
 
 - Set `AUTH_REQUIRED=true`.
-- Set `CORS_ORIGINS` to the exact production frontend origin(s); do not leave permissive CORS enabled publicly.
+- Set `CORS_ORIGINS` to the exact HTTPS production frontend origin(s), without paths or wildcard values. In `NODE_ENV=production`, browser CORS fails closed for every origin not listed.
 - Use a strong PostgreSQL password and `DB_SSL=true` for hosted PostgreSQL.
 - Configure `GOOGLE_GENERATIVE_AI_API_KEY` or the selected provider key through the deployment secret store.
 - Set restrictive CORS origins before public exposure.
@@ -151,3 +151,4 @@ The workflow is intentionally manual so a deployment owner can choose the target
 - Confirm `/api/health` is monitored and never expose `.env` files.
 - Configure deployment monitoring to use `/api/ready` for traffic readiness. It probes the primary database and, when configured, Neo4j; either failure returns HTTP 503. The response reports the primary engine as `database` and the graph engine as `graphStore`.
 - Use `SMOKE_API_TOKEN` with `npm run check:api` when `AUTH_REQUIRED=true` so protected read-only endpoints can be checked without performing writes.
+- The production container runs as the unprivileged `node` user. Keep the mounted `/app/data` volume writable by that user and do not mount host secrets into the image.
